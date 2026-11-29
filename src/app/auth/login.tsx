@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, type Href } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Alert,
   ActivityIndicator,
@@ -12,15 +12,18 @@ import {
     TextInput,
     TouchableOpacity,
     View,
+    type ScrollView as ScrollViewRef,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { KeyboardAwareScrollView } from '@/components/keyboard-aware-scroll-view';
 import { useAuth } from '@/hooks/use-auth';
 
 export default function LoginScreen() {
   // Router para navegar entre pantallas del flujo auth.
   const router = useRouter();
   const { login, isLoading, error, clearError } = useAuth();
+  const scrollRef = useRef<ScrollViewRef>(null);
 
   // Estado local de los campos del formulario.
   const [email, setEmail] = useState('');
@@ -28,6 +31,12 @@ export default function LoginScreen() {
 
   // Controla si la contrasena se muestra u oculta.
   const [showPassword, setShowPassword] = useState(false);
+
+  const scrollToFields = () => {
+    setTimeout(() => {
+      scrollRef.current?.scrollTo({ y: 180, animated: true });
+    }, 250);
+  };
 
   const handleLogin = async () => {
     if (!email.trim()) {
@@ -59,6 +68,7 @@ export default function LoginScreen() {
       <View style={[styles.sideBar, styles.sideBarLeft]} />
 
       <SafeAreaView style={styles.safeArea}>
+        <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent} extraKeyboardSpace={120}>
         {/* Tarjeta principal del login. */}
         <View style={styles.card}>
           <View style={styles.logoWrap}>
@@ -81,6 +91,7 @@ export default function LoginScreen() {
                 keyboardType="email-address"
                 value={email}
                 onChangeText={setEmail}
+                onFocus={scrollToFields}
                 style={styles.input}
                 editable={!isLoading}
               />
@@ -94,6 +105,7 @@ export default function LoginScreen() {
                 secureTextEntry={!showPassword}
                 value={password}
                 onChangeText={setPassword}
+                onFocus={scrollToFields}
                 style={styles.input}
                 editable={!isLoading}
               />
@@ -126,6 +138,7 @@ export default function LoginScreen() {
             </View>
           </View>
         </View>
+        </KeyboardAwareScrollView>
       </SafeAreaView>
     </View>
   );
@@ -140,8 +153,11 @@ const styles = StyleSheet.create({
   // Area segura centrada para la tarjeta.
   safeArea: {
     flex: 1,
+  },
+  scrollContent: {
     justifyContent: 'center',
     paddingHorizontal: 14,
+    paddingVertical: 18,
   },
   // Superficie principal del formulario.
   card: {

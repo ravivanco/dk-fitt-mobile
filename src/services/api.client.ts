@@ -37,6 +37,9 @@ function sanitizeHeaders(headers: unknown) {
 }
 
 const DEFAULT_API_BASE_URL = 'https://dk-fitt-api.onrender.com/api';
+const SESSION_KEY = '@dk_fitt:auth_session';
+const LAST_ACTIVITY_KEY = '@dk_fitt:last_activity_at';
+const SESSION_INACTIVITY_LIMIT_MS = 10 * 60 * 1000;
 
 /**
  * Puedes sobreescribir el backend desde `.env` / variables de Expo:
@@ -60,13 +63,91 @@ export const apiClient: AxiosInstance = axios.create({
   },
 });
 
+type StoredSession = {
+  access_token: string;
+  refresh_token: string;
+  expires_at: number;
+  [key: string]: unknown;
+};
+
+function extractRefreshPayload(responseData: any) {
+  return responseData?.data ?? responseData;
+}
+
+async function isStoredSessionInactive() {
+  const raw = await AsyncStorage.getItem(LAST_ACTIVITY_KEY);
+  if (!raw) return false;
+
+  const lastActivityAt = Number(raw);
+  if (!Number.isFinite(lastActivityAt)) return false;
+
+  return Date.now() - lastActivityAt >= SESSION_INACTIVITY_LIMIT_MS;
+}
+
+async function clearStoredSession() {
+  await AsyncStorage.multiRemove([SESSION_KEY, LAST_ACTIVITY_KEY]);
+  delete apiClient.defaults.headers.common['Authorization'];
+}
+
+async function refreshStoredSession(session: StoredSession) {
+  const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
+    refresh_token: session.refresh_token,
+  });
+  const payload = extractRefreshPayload(response.data);
+  const { access_token, refresh_token, expires_in } = payload;
+
+  if (!access_token) {
+    throw new Error('No se pudo renovar la sesion.');
+  }
+
+  const nextSession = {
+    ...session,
+    access_token,
+    refresh_token: refresh_token ?? session.refresh_token,
+    expires_at: expires_in ? Date.now() + expires_in * 1000 : session.expires_at,
+  };
+
+  await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(nextSession));
+  apiClient.defaults.headers.common['Authorization'] = `Bearer ${access_token}`;
+  return nextSession;
+}
+
 /**
  * Interceptor de peticiones.
  * Se ejecuta ANTES de enviar cada petición.
  * Aquí podemos inyectar el token JWT automáticamente.
  */
 apiClient.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
+  async (config: InternalAxiosRequestConfig) => {
+    const requestUrl = config.url ?? '';
+    const isPublicAuthRequest =
+      requestUrl.includes('/auth/login') ||
+      requestUrl.includes('/auth/register') ||
+      requestUrl.includes('/auth/refresh');
+
+    try {
+      const rawSession = isPublicAuthRequest ? null : await AsyncStorage.getItem(SESSION_KEY);
+      if (rawSession) {
+        if (await isStoredSessionInactive()) {
+          await clearStoredSession();
+          router.replace('/auth/login');
+          return Promise.reject(new Error('Sesion cerrada por inactividad.'));
+        }
+
+        const session = JSON.parse(rawSession) as StoredSession;
+        const shouldRefresh = Date.now() > session.expires_at - 60_000;
+        const nextSession = shouldRefresh && session.refresh_token
+          ? await refreshStoredSession(session)
+          : session;
+
+        config.headers.Authorization = `Bearer ${nextSession.access_token}`;
+      }
+    } catch {
+      await clearStoredSession();
+      router.replace('/auth/login');
+      return Promise.reject(new Error('Sesion finalizada. Por favor, ingresa de nuevo.'));
+    }
+
     if (__DEV__) {
       const url = config.url ?? '';
       if (
@@ -168,33 +249,21 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401 && originalRequest && !(originalRequest as any)._retry) {
       (originalRequest as any)._retry = true;
       try {
-        const rawSession = await AsyncStorage.getItem('@dk_fitt:auth_session');
+        const rawSession = await AsyncStorage.getItem(SESSION_KEY);
         if (rawSession) {
-          const session = JSON.parse(rawSession);
+          const session = JSON.parse(rawSession) as StoredSession;
           if (session.refresh_token) {
-            const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
-              refresh_token: session.refresh_token,
-            });
+            const nextSession = await refreshStoredSession(session);
             
-            const { access_token, refresh_token, expires_in } = response.data;
-            
-            session.access_token = access_token;
-            if (refresh_token) session.refresh_token = refresh_token;
-            if (expires_in) session.expires_at = Date.now() + expires_in * 1000;
-            
-            await AsyncStorage.setItem('@dk_fitt:auth_session', JSON.stringify(session));
-            
-            apiClient.defaults.headers.common['Authorization'] = `Bearer ${access_token}`;
             if (originalRequest.headers) {
-               originalRequest.headers.Authorization = `Bearer ${access_token}`;
+               originalRequest.headers.Authorization = `Bearer ${nextSession.access_token}`;
             }
             
             return apiClient(originalRequest);
           }
         }
       } catch (refreshErr) {
-        await AsyncStorage.removeItem('@dk_fitt:auth_session');
-        delete apiClient.defaults.headers.common['Authorization'];
+        await clearStoredSession();
         router.replace('/auth/login');
         return Promise.reject(new Error('Sesión finalizada de forma segura. Por favor, ingresa de nuevo para continuar.'));
       }

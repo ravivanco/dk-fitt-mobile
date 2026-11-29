@@ -86,6 +86,9 @@ export type AdditionalIntakeRequest = {
   fuente_estimacion?: string;
   mensaje?: string;
   alimentos_detectados?: AdditionalIntakeFoodItem[];
+  calorias?: number;
+  calorias_confirmadas?: number;
+  [key: string]: unknown;
 };
 
 export type AdditionalIntakeRecord = {

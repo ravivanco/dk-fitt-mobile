@@ -125,6 +125,10 @@ function formatLocalTimeHHmm(date = new Date()) {
   return `${hours}:${minutes}`;
 }
 
+function isRemoteImageUrl(value?: string | null): value is string {
+  return typeof value === 'string' && /^https?:\/\//i.test(value.trim());
+}
+
 export default function ControlCaloricoScreen() {
   const [legacyDashboard, setLegacyDashboard] = useState<CalorieDashboard | null>(null);
   const [balanceDashboard, setBalanceDashboard] = useState<CalorieControlDashboard | null>(null);
@@ -512,7 +516,7 @@ export default function ControlCaloricoScreen() {
         imageUri: result.assets[0].uri,
         descripcion_alimento: description,
       });
-      const url = typeof upload?.imagen_url === 'string' ? upload.imagen_url : undefined;
+      const url = typeof upload?.imagen_url === 'string' ? upload.imagen_url.trim() : undefined;
       if (!url) {
         throw new Error('No se pudo subir la imagen. Verifica tu conexión.');
       }
@@ -597,12 +601,34 @@ export default function ControlCaloricoScreen() {
         }
       }
 
+      const imageUrlForRegistration = await (async () => {
+        const currentUrl = uploadedImageUrl ?? estimate.imageUrl;
+        if (isRemoteImageUrl(currentUrl)) return currentUrl!.trim();
+
+        const localUri = selectedImageUri ?? estimate.imageUri;
+        if (!localUri) {
+          throw new Error('No se encontró la imagen para registrar el consumo.');
+        }
+
+        const description = mealDescription.trim().length > 0 ? mealDescription.trim() : undefined;
+        const upload = await intakeImageService.uploadIntakeImage({
+          imageUri: localUri,
+          descripcion_alimento: description,
+        });
+        const recoveredUrl = typeof upload?.imagen_url === 'string' ? upload.imagen_url.trim() : undefined;
+        if (!isRemoteImageUrl(recoveredUrl)) {
+          throw new Error('No se pudo obtener la URL de la imagen para registrar el consumo.');
+        }
+        setUploadedImageUrl(recoveredUrl);
+        return recoveredUrl;
+      })();
+
       const registration = await registerAdditionalIntakeFromEstimate({
         estimate: {
           ...estimate,
           calories: finalCalories,
         },
-        imageUrl: uploadedImageUrl ?? estimate.imageUri,
+        imageUrl: imageUrlForRegistration,
         descripcion_alimento: mealDescription.trim().length > 0 ? mealDescription.trim() : undefined,
         calories: finalCalories,
       });
@@ -704,7 +730,11 @@ export default function ControlCaloricoScreen() {
       <View style={styles.wrapper}>
         <FormBackgroundDecor />
 
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
             <BackButton />
 

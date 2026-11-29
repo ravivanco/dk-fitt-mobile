@@ -4,7 +4,6 @@ import { useRouter, type Href } from 'expo-router';
 import React, { useState } from 'react';
 import {
   Dimensions,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -12,6 +11,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { KeyboardAwareScrollView } from '@/components/keyboard-aware-scroll-view';
 
 import { FormBackgroundDecor } from './components/form-background-decor';
 
@@ -32,7 +33,7 @@ export default function Form03Intolerancia() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <KeyboardAwareScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.wrapper}>
           <FormBackgroundDecor />
 
@@ -74,7 +75,7 @@ export default function Form03Intolerancia() {
             </TouchableOpacity>
           </LinearGradient>
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

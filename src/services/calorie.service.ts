@@ -46,6 +46,7 @@ export type FoodEstimate = {
   name: string;
   calories: number;
   imageUri: string;
+  imageUrl?: string;
   estimation?: IntakeEstimation;
   requiresManualCalories?: boolean;
   alertTone: 'high' | 'medium';
@@ -153,6 +154,7 @@ const ESTIMATE_LIBRARY: Omit<FoodEstimate, 'id' | 'imageUri'>[] = [
 function buildFoodEstimateFromEstimation(params: {
   estimation: any;
   imageUri: string;
+  imageUrl?: string;
   descripcion_alimento?: string;
 }): FoodEstimate {
   const cleanedDescription =
@@ -222,6 +224,7 @@ function buildFoodEstimateFromEstimation(params: {
     name: cleanedDescription ?? firstName,
     calories,
     imageUri: params.imageUri,
+    imageUrl: params.imageUrl,
     estimation: estimation as IntakeEstimation,
     requiresManualCalories:
       estimation?.fuente_estimacion === 'pendiente' ||
@@ -336,6 +339,7 @@ function buildAdditionalIntakePayload(params: {
     descripcion_alimento: descripcionAlimento,
     imagen_url: params.imageUrl,
     calorias_estimadas: Math.max(0, Math.round(calories)),
+    calorias: Math.max(0, Math.round(calories)),
     porcion_g: typeof portionValue === 'number' ? Math.max(0, Math.round(portionValue)) : undefined,
     proteinas_g: Number.isFinite(proteins) && proteins > 0 ? Math.max(0, Math.round(proteins)) : undefined,
     carbohidratos_g: Number.isFinite(carbs) && carbs > 0 ? Math.max(0, Math.round(carbs)) : undefined,
@@ -395,7 +399,8 @@ function normalizeCalendarDate(value: unknown): string | undefined {
   const parsed = new Date(trimmed);
 
   if (Number.isNaN(parsed.getTime())) {
-    return trimmed.length >= 10 ? trimmed.slice(0, 10) : undefined;
+    const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+    return match ? match[1] : undefined;
   }
 
   return parsed.toISOString().slice(0, 10);
@@ -753,11 +758,12 @@ export async function estimateMealFromPhoto(
         hasFoods: Array.isArray(estimation?.alimentos_detectados) ? estimation.alimentos_detectados.length : undefined,
       });
     }
-    return buildFoodEstimateFromEstimation({
-      estimation,
-      imageUri,
-      descripcion_alimento: cleanedDescription,
-    });
+  return buildFoodEstimateFromEstimation({
+    estimation,
+    imageUri,
+    imageUrl: looksLikeRemoteUrl ? imageUri : undefined,
+    descripcion_alimento: cleanedDescription,
+  });
   } catch (error) {
     throw error;
   }
@@ -793,6 +799,7 @@ export async function estimateMealFromUploadedImage(params: {
   return buildFoodEstimateFromEstimation({
     estimation,
     imageUri: params.previewImageUri,
+    imageUrl: params.uploadedImageUrl,
     descripcion_alimento: cleanedDescription,
   });
 }

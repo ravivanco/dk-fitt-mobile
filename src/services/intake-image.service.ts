@@ -134,9 +134,14 @@ export const intakeImageService = {
   },
 
   async confirmAdditionalIntake(params: { id_consumo_adicional: number | string; calorias_estimadas: number }): Promise<unknown> {
+    const calorias = Math.round(params.calorias_estimadas);
     const response = await apiClient.patch(
       `/additional-intake/${encodeURIComponent(String(params.id_consumo_adicional))}/confirm`,
-      { calorias_estimadas: Math.round(params.calorias_estimadas) },
+      { 
+        calorias_estimadas: calorias,
+        calorias: calorias,
+        calorias_confirmadas: calorias 
+      },
       { timeout: 60_000 },
     );
     return unwrapApi<unknown>(response.data);

@@ -701,7 +701,11 @@ export default function DatosMedicosScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <FormBackgroundDecor />
-      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.container}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.pageHeader}>
           <Text style={styles.pageHeaderLabel}>Datos Médicos</Text>

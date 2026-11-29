@@ -1,5 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
+import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -30,8 +32,17 @@ import {
   saveMealTracking,
 } from '@/services/plan.service';
 import { refreshCalorieControlDashboard } from '@/store/calorie-control-dashboard.store';
-import { fetchExerciseTrackingToday, postExerciseTracking, type ExerciseTrackingItem } from '@/services/exercise.service';
+import {
+  fetchExercisesCatalog,
+  fetchExerciseTrackingToday,
+  postExerciseTracking,
+  type ExerciseCatalogItem,
+  type ExerciseTrackingItem,
+} from '@/services/exercise.service';
 import { fetchActiveNutritionPlan } from '@/services/nutrition-plan.service';
+import { authStore } from '@/store/auth.store';
+
+const EXERCISE_CHANGE_PREFIX = '@dk_fitt:exercise_change:';
 
 function formatLocalIsoDate(date = new Date()) {
   const year = date.getFullYear();
@@ -79,6 +90,71 @@ function normalizeExerciseTrackingStatus(item: ExerciseTrackingItem): 'done' | '
 
   const raw = typeof item.status === 'string' ? item.status : typeof item.estado === 'string' ? item.estado : undefined;
   return normalizeTrackingStatus(raw);
+}
+
+function normalizeSport(value?: unknown) {
+  if (typeof value !== 'string') return '';
+  const normalized = value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '');
+
+  const aliases: Record<string, string> = {
+    football: 'futbol',
+    futbol: 'futbol',
+    soccer: 'futbol',
+    basket: 'basquet',
+    basquet: 'basquet',
+    basketball: 'basquet',
+    gym: 'gimnasio',
+    gimnasio: 'gimnasio',
+    running: 'running',
+    correr: 'running',
+    ciclismo: 'ciclismo',
+    cycling: 'ciclismo',
+    natacion: 'natacion',
+    swimming: 'natacion',
+  };
+
+  return aliases[normalized] ?? normalized;
+}
+
+function exerciseCatalogToTrackingItem(item: ExerciseCatalogItem, index: number): ExerciseTrackingItem {
+  return {
+    id: item.id,
+    nombre: item.nombre,
+    descripcion: item.descripcion,
+    duracion_min: item.duracion_min,
+    series: (item as any).series,
+    bloques: (item as any).bloques,
+    distancia: (item as any).distancia,
+    repeticiones: (item as any).repeticiones,
+    intensidad: item.intensidad,
+    raw: item,
+  };
+}
+
+function getExerciseChangeKey(date: string) {
+  return `${EXERCISE_CHANGE_PREFIX}${date}`;
+}
+
+async function loadStoredExerciseChange(date: string): Promise<ExerciseTrackingItem[] | null> {
+  const raw = await AsyncStorage.getItem(getExerciseChangeKey(date));
+  if (!raw) return null;
+
+  const parsed = JSON.parse(raw) as { items?: ExerciseTrackingItem[] };
+  return Array.isArray(parsed.items) && parsed.items.length > 0 ? parsed.items : null;
+}
+
+async function saveStoredExerciseChange(date: string, items: ExerciseTrackingItem[]) {
+  await AsyncStorage.setItem(
+    getExerciseChangeKey(date),
+    JSON.stringify({
+      changedAt: new Date().toISOString(),
+      items,
+    }),
+  );
 }
 
 function intensityBadge(intensity?: string) {
@@ -543,6 +619,11 @@ export default function MiPlanScreen() {
   const [exerciseStatuses, setExerciseStatuses] = useState<Record<string, 'done' | 'skip' | null>>({});
   const [exerciseTotalMinutes, setExerciseTotalMinutes] = useState<number>(0);
   const [exerciseEmptyMessage, setExerciseEmptyMessage] = useState<string | null>(null);
+  const [exerciseCatalog, setExerciseCatalog] = useState<ExerciseCatalogItem[]>([]);
+  const [selectedSport, setSelectedSport] = useState<string>('');
+  const [changingExercises, setChangingExercises] = useState(false);
+  const [exerciseChangeUsed, setExerciseChangeUsed] = useState(false);
+  const [exerciseShuffleIndex, setExerciseShuffleIndex] = useState(0);
   const [expandedMealIds, setExpandedMealIds] = useState<string[]>([]);
   const [mealDetailsById, setMealDetailsById] = useState<Record<string, DishDetails>>({});
   const [loadingDishIds, setLoadingDishIds] = useState<Record<string, boolean>>({});
@@ -681,13 +762,34 @@ export default function MiPlanScreen() {
       const loadExercises = async () => {
         setLoadingExercises(true);
         try {
-          const result = await fetchExerciseTrackingToday({ date: selectedDate });
+          const [result, catalogResult, user, storedChange] = await Promise.all([
+            fetchExerciseTrackingToday({ date: selectedDate }),
+            exerciseCatalog.length > 0 ? Promise.resolve(exerciseCatalog) : fetchExercisesCatalog(),
+            authStore.getUser(),
+            loadStoredExerciseChange(selectedDate),
+          ]);
           if (!active) return;
-          setExerciseTracking(result.items);
-          setExerciseTotalMinutes(result.totalDurationMin);
-          setExerciseEmptyMessage(result.message ?? null);
+          const userSport =
+            normalizeSport((user as any)?.onboarding?.deporte) ||
+            normalizeSport((user as any)?.onboarding?.deportes?.[0]) ||
+            normalizeSport((user as any)?.deporte) ||
+            normalizeSport((user as any)?.deportes?.[0]) ||
+            normalizeSport((result.items[0]?.raw as any)?.ejercicio?.deporte) ||
+            normalizeSport((result.items[0]?.raw as any)?.deporte);
+
+          setExerciseCatalog(catalogResult);
+          setSelectedSport(userSport);
+          const visibleExercises = storedChange ?? result.items;
+          setExerciseChangeUsed(Boolean(storedChange));
+          setExerciseTracking(visibleExercises);
+          setExerciseTotalMinutes(
+            storedChange
+              ? storedChange.reduce((sum, item) => sum + (item.duracion_min ?? 0), 0)
+              : result.totalDurationMin,
+          );
+          setExerciseEmptyMessage(storedChange ? null : (result.message ?? null));
           setExerciseStatuses(
-            result.items.reduce<Record<string, 'done' | 'skip' | null>>((acc, ex) => {
+            visibleExercises.reduce<Record<string, 'done' | 'skip' | null>>((acc, ex) => {
               acc[ex.id] = normalizeExerciseTrackingStatus(ex);
               return acc;
             }, {}),
@@ -708,7 +810,7 @@ export default function MiPlanScreen() {
       return () => {
         active = false;
       };
-    }, [activeTab, selectedDate]),
+    }, [activeTab, selectedDate, exerciseCatalog]),
   );
 
   const toggleMealExpand = (mealId: string) => {
@@ -855,6 +957,59 @@ export default function MiPlanScreen() {
     [exerciseStatuses, selectedDate],
   );
 
+  const handleChangeExercises = React.useCallback(async () => {
+    if (changingExercises) return;
+    if (!isTodaySelected) {
+      Alert.alert('Solo para hoy', 'Puedes cambiar ejercicios solo en la rutina del dia actual.');
+      return;
+    }
+    if (exerciseChangeUsed) {
+      Alert.alert('Cambio usado', 'Ya cambiaste tus ejercicios de hoy. Para cuidar la adherencia, solo se permite una vez por dia.');
+      return;
+    }
+
+    setChangingExercises(true);
+    try {
+      const catalog = exerciseCatalog.length > 0 ? exerciseCatalog : await fetchExercisesCatalog();
+      setExerciseCatalog(catalog);
+
+      const visibleNames = new Set(exerciseTracking.map((item) => item.nombre.trim().toLowerCase()));
+      const sportMatches = catalog.filter((item) => {
+        if (item.activo === false) return false;
+        const sport = normalizeSport(item.deporte ?? (item as any).sport ?? (item as any).categoria);
+        return selectedSport ? sport === selectedSport : true;
+      });
+      const basePool = sportMatches.length >= 3 ? sportMatches : catalog.filter((item) => item.activo !== false);
+      const cleanPool = basePool.filter((item) => !visibleNames.has(item.nombre.trim().toLowerCase()));
+      const pool = cleanPool.length >= 3 ? cleanPool : basePool;
+
+      if (pool.length === 0) {
+        Alert.alert('Sin alternativas', 'No encontramos otros ejercicios disponibles por ahora.');
+        return;
+      }
+
+      const nextIndex = exerciseShuffleIndex + 1;
+      const targetCount = Math.max(3, exerciseTracking.length || 3);
+      const start = (nextIndex * targetCount) % pool.length;
+      const rotated = [...pool.slice(start), ...pool.slice(0, start)];
+      const nextExercises = rotated.slice(0, targetCount).map((item, index) =>
+        exerciseCatalogToTrackingItem(item, nextIndex * 100 + index),
+      );
+
+      setExerciseShuffleIndex(nextIndex);
+      await saveStoredExerciseChange(selectedDate, nextExercises);
+      setExerciseChangeUsed(true);
+      setExerciseTracking(nextExercises);
+      setExerciseTotalMinutes(nextExercises.reduce((sum, item) => sum + (item.duracion_min ?? 0), 0));
+      setExerciseStatuses({});
+      setExerciseEmptyMessage(null);
+    } catch {
+      Alert.alert('Error', 'No pudimos sugerir nuevos ejercicios. Intenta de nuevo.');
+    } finally {
+      setChangingExercises(false);
+    }
+  }, [changingExercises, exerciseCatalog, exerciseChangeUsed, exerciseShuffleIndex, exerciseTracking, isTodaySelected, selectedDate, selectedSport]);
+
   const refreshAfterPlanUpdate = async (promise: Promise<WeeklyPlan>) => {
     const next = await promise;
     setWeeklyPlan(next);
@@ -884,9 +1039,14 @@ export default function MiPlanScreen() {
           <Text style={styles.emptyEmoji}>⚠️</Text>
           <Text style={styles.emptyTitle}>No se pudo cargar Mi Plan</Text>
           <Text style={styles.emptySubtext}>{loadError ?? 'Intenta nuevamente en unos segundos.'}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={() => void loadData()} activeOpacity={0.8}>
-            <Text style={styles.retryButtonText}>Reintentar</Text>
-          </TouchableOpacity>
+          <View style={styles.errorActions}>
+            <TouchableOpacity style={styles.retryButton} onPress={() => void loadData()} activeOpacity={0.8}>
+              <Text style={styles.retryButtonText}>Reintentar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.retryButton, styles.backHomeButton]} onPress={() => router.replace('/home')} activeOpacity={0.8}>
+              <Text style={[styles.retryButtonText, styles.backHomeButtonText]}>Volver</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </SafeAreaView>
     );
@@ -1042,6 +1202,32 @@ export default function MiPlanScreen() {
                   <Text style={[styles.kcalUnit, { color: '#6ea9f0' }]}>min</Text>
                 </View>
               </View>
+
+              <TouchableOpacity
+                style={[
+                  styles.changeExercisesButton,
+                  (changingExercises || exerciseChangeUsed || !isTodaySelected) && styles.changeExercisesButtonDisabled,
+                ]}
+                onPress={() => void handleChangeExercises()}
+                activeOpacity={0.85}
+                disabled={changingExercises || loadingExercises || exerciseChangeUsed || !isTodaySelected}>
+                {changingExercises ? (
+                  <>
+                    <ActivityIndicator size="small" color="#2563eb" />
+                    <Text style={styles.changeExercisesText}>Buscando nuevos ejercicios...</Text>
+                  </>
+                ) : exerciseChangeUsed ? (
+                  <>
+                    <MaterialCommunityIcons name="check-circle-outline" size={17} color="#6f8bb8" />
+                    <Text style={[styles.changeExercisesText, styles.changeExercisesTextDisabled]}>Cambio usado hoy</Text>
+                  </>
+                ) : (
+                  <>
+                    <MaterialCommunityIcons name="autorenew" size={17} color="#2563eb" />
+                    <Text style={styles.changeExercisesText}>Cambiar ejercicios</Text>
+                  </>
+                )}
+              </TouchableOpacity>
 
               <View style={styles.exerciseList}>
                 {loadingExercises ? (
@@ -1338,6 +1524,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
+    gap: 10,
   },
   daySummaryLabel: {
     fontSize: 11,
@@ -1371,6 +1558,31 @@ const styles = StyleSheet.create({
   },
 
   // ── Progress strip ───────────────────
+  changeExercisesButton: {
+    minHeight: 44,
+    borderRadius: 16,
+    backgroundColor: '#eef6ff',
+    borderWidth: 1,
+    borderColor: '#cfe4ff',
+    paddingHorizontal: 14,
+    marginTop: 12,
+    marginBottom: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  changeExercisesButtonDisabled: {
+    opacity: 0.6,
+  },
+  changeExercisesText: {
+    color: '#2563eb',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  changeExercisesTextDisabled: {
+    color: '#6f8bb8',
+  },
   progressWrap: {
     gap: 6,
     marginTop: -4,
@@ -1881,9 +2093,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
+  errorActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    marginTop: 8,
+  },
+  backHomeButton: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1.4,
+    borderColor: '#d9d1c6',
+  },
   retryButtonText: {
     fontSize: 13,
     fontWeight: '700',
     color: '#ffffff',
+  },
+  backHomeButtonText: {
+    color: '#5f574d',
   },
 });

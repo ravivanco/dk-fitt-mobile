@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { StyleSheet, Text, TouchableOpacity, View, ScrollView, TextInput, Alert } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View, TextInput, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
 import { FormBackgroundDecor } from '@/components/forms/components/form-background-decor';
+import { KeyboardAwareScrollView } from '@/components/keyboard-aware-scroll-view';
 import { BackButton } from '@/components/navigation/back-button';
 
 export default function BiomEditarScreen() {
@@ -52,7 +53,7 @@ export default function BiomEditarScreen() {
       <View style={styles.wrapper}>
         <FormBackgroundDecor />
 
-        <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+        <KeyboardAwareScrollView style={styles.scrollView}>
           {/* Header */}
           <View style={styles.header}>
             <BackButton />
@@ -159,7 +160,7 @@ export default function BiomEditarScreen() {
 
             <View style={styles.bottomSpacer} />
           </View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
       </View>
     </SafeAreaView>
   );

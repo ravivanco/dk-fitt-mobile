@@ -1,30 +1,41 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, type Href } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
 	ActivityIndicator,
 	Alert,
 	Modal,
     Pressable,
-    ScrollView,
     StyleSheet,
     Text,
     TextInput,
     TouchableOpacity,
     View,
+    type ScrollView as ScrollViewRef,
 } from 'react-native';
 import DatePicker, { type DateType } from 'react-native-ui-datepicker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import dayjs from 'dayjs';
 
+import { KeyboardAwareScrollView } from '@/components/keyboard-aware-scroll-view';
 import { useAuth } from '@/hooks/use-auth';
 
 type Gender = 'Masculino' | 'Femenino' | 'Otro';
+type CalendarNavIconName = 'chevron-left' | 'chevron-right';
+
+function CalendarNavIcon({ name }: { name: CalendarNavIconName }) {
+	return (
+		<View style={styles.calendarNavIcon}>
+			<MaterialCommunityIcons name={name} size={22} color="#1f2933" />
+		</View>
+	);
+}
 
 export default function RegisterScreen() {
 	const router = useRouter();
 	const { register, isLoading, error, clearError } = useAuth();
+	const scrollRef = useRef<ScrollViewRef>(null);
 
 	const [name, setName] = useState('');
 	const [lastName, setLastName] = useState('');
@@ -39,6 +50,12 @@ export default function RegisterScreen() {
 
 	const goToLogin = () => {
 		router.replace('/auth/login' as Href);
+	};
+
+	const scrollToBottomFields = () => {
+		setTimeout(() => {
+			scrollRef.current?.scrollTo({ y: 420, animated: true });
+		}, 250);
 	};
 
 	const parsedBirthDate = useMemo(() => {
@@ -177,7 +194,7 @@ export default function RegisterScreen() {
 			<View style={[styles.sideBar, styles.sideBarLeft]} />
 
 			<SafeAreaView style={styles.safeArea}>
-				<ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+				<KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent} extraKeyboardSpace={120}>
 					<View style={styles.card}>
 						<Text style={styles.title}>Crear Cuenta</Text>
 						<Text style={styles.subtitle}>Completa tus datos para empezar</Text>
@@ -269,6 +286,7 @@ export default function RegisterScreen() {
 									keyboardType="email-address"
 									value={email}
 									onChangeText={setEmail}
+									onFocus={scrollToBottomFields}
 									style={styles.input}
 									editable={!isLoading}
 								/>
@@ -285,6 +303,7 @@ export default function RegisterScreen() {
 									secureTextEntry={!showPassword}
 									value={password}
 									onChangeText={setPassword}
+									onFocus={scrollToBottomFields}
 									style={styles.input}
 									editable={!isLoading}
 								/>
@@ -311,7 +330,7 @@ export default function RegisterScreen() {
 							</Pressable>
 						</View>
 					</View>
-				</ScrollView>
+				</KeyboardAwareScrollView>
 			</SafeAreaView>
 
 			<Modal visible={isCalendarOpen} transparent animationType="fade" onRequestClose={() => setIsCalendarOpen(false)}>
@@ -325,7 +344,17 @@ export default function RegisterScreen() {
 							onChange={onCalendarChange}
 							maxDate={new Date()}
 							minDate={new Date(1920, 0, 1)}
+							navigationPosition="around"
+							components={{
+								IconPrev: <CalendarNavIcon name="chevron-left" />,
+								IconNext: <CalendarNavIcon name="chevron-right" />,
+							}}
 							styles={{
+								header: styles.calendarHeader,
+								button_prev: styles.calendarNavButton,
+								button_next: styles.calendarNavButton,
+								button_prev_image: styles.calendarNavImage,
+								button_next_image: styles.calendarNavImage,
 								month_selector_label: styles.calendarHeaderText,
 								year_selector_label: styles.calendarHeaderText,
 								weekday_label: styles.calendarWeekText,
@@ -533,6 +562,28 @@ const styles = StyleSheet.create({
 		color: '#5f564d',
 		textAlign: 'center',
 		marginBottom: 10,
+	},
+	calendarHeader: {
+		minHeight: 44,
+		alignItems: 'center',
+	},
+	calendarNavButton: {
+		width: 44,
+		height: 44,
+		alignItems: 'center',
+		justifyContent: 'center',
+		opacity: 1,
+	},
+	calendarNavImage: {
+		width: 0,
+		height: 0,
+		opacity: 0,
+	},
+	calendarNavIcon: {
+		width: 44,
+		height: 44,
+		alignItems: 'center',
+		justifyContent: 'center',
 	},
 	calendarHeaderText: {
 		color: '#5f564d',

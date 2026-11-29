@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
-import { StyleSheet, Text, TouchableOpacity, View, ScrollView, TextInput, Alert, Image } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View, TextInput, Alert, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 
 import { FormBackgroundDecor } from '@/components/forms/components/form-background-decor';
+import { KeyboardAwareScrollView } from '@/components/keyboard-aware-scroll-view';
 import { BackButton } from '@/components/navigation/back-button';
 import { useAuth } from '@/hooks/use-auth';
 import { authStore } from '@/store/auth.store';
@@ -77,7 +78,7 @@ export default function PerfilEditarScreen() {
       <View style={styles.wrapper}>
         <FormBackgroundDecor />
 
-        <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+        <KeyboardAwareScrollView style={styles.scrollView}>
           {/* Header con botón back */}
           <View style={styles.header}>
             <BackButton />
@@ -185,7 +186,7 @@ export default function PerfilEditarScreen() {
 
             <View style={styles.bottomSpacer} />
           </View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
       </View>
     </SafeAreaView>
   );

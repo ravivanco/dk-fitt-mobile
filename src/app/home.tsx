@@ -582,7 +582,7 @@ export default function HomeScreen() {
           </View>
 
           <View style={styles.cardsGrid}>
-            <TouchableOpacity style={styles.gridCard} onPress={() => showComingSoon('Menús')} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.gridCard} onPress={() => router.push('/menus')} activeOpacity={0.7}>
               <View style={styles.cardSmall}>
                 <View style={styles.iconContainerCover}>
                   <Image source={require('@/assets/images/Menu.png')} style={styles.cardImageCover} resizeMode="cover" />
