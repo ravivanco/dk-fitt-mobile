@@ -17,6 +17,7 @@ import { KeyboardAwareScrollView } from '@/components/keyboard-aware-scroll-view
 import { FormBackgroundDecor } from './components/form-background-decor';
 
 import { useOnboarding } from '../../context/onboarding-context';
+import { volver } from '@/navigation/volver';
 
 const { width } = Dimensions.get('window');
 
@@ -39,7 +40,7 @@ export default function Form03Intolerancia() {
 
           <View style={styles.headerWrap}>
             <View style={styles.headerTopRow}>
-              <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.9}>
+              <TouchableOpacity style={styles.backButton} onPress={() => volver('/formularios/form02' as Href)} activeOpacity={0.9}>
                 <MaterialCommunityIcons name="chevron-left" size={22} color="#6f675f" />
               </TouchableOpacity>
               <Text style={styles.stepText}>Paso 3/7</Text>

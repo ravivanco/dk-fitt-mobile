@@ -474,7 +474,7 @@ function MealCard({
           {!loadingDetails && !details && detailsError ? (
             <View style={styles.detailErrorBox}>
               <MaterialCommunityIcons name="alert-circle-outline" size={16} color="#ef4444" />
-              <Text style={styles.detailErrorText}>No pudimos cargar ingredientes y preparaciÃ³n.</Text>
+              <Text style={styles.detailErrorText}>No pudimos cargar ingredientes y preparación.</Text>
             </View>
           ) : null}
 
@@ -671,7 +671,7 @@ export default function MiPlanScreen() {
         const nextPlan = mealResult.value;
         setTodayPlan(nextPlan);
 
-        // Preferir el dÃ­a que coincide con la fecha del dispositivo (evita resaltar semanas pasadas).
+        // Preferir el día que coincide con la fecha del dispositivo (evita resaltar semanas pasadas).
         const todayIso = formatLocalIsoDate();
         const todayMatch =
           nextPlan.days.find((day) => typeof day.date === 'string' && day.date.slice(0, 10) === todayIso)
@@ -681,13 +681,13 @@ export default function MiPlanScreen() {
         // selectedMealDayId define la fecha a consultar; no usamos un calendario extra en esta pantalla.
       } else {
         // Fallback: si falla el endpoint nuevo de weeks, mantener la experiencia previa
-        // cargando el menÃº del dÃ­a desde meal-tracking/today.
+        // cargando el menú del día desde meal-tracking/today.
         try {
           const fallback = await loadTodayMealPlan();
           setTodayPlan(fallback);
           setSelectedMealDayId(fallback.selectedDayId);
           // selectedMealDayId define la fecha a consultar; no usamos un calendario extra en esta pantalla.
-          setLoadError((current) => current ?? 'No pudimos cargar el plan completo; mostrando el menÃº del dÃ­a.');
+          setLoadError((current) => current ?? 'No pudimos cargar el plan completo; mostrando el menú del día.');
         } catch {
           setTodayPlan({
             days: [],
@@ -894,7 +894,7 @@ export default function MiPlanScreen() {
       });
       setTodayPlan(updated);
       setSelectedMealDayId(updated.selectedDayId);
-      // Refrescar dashboard calÃ³rico del dÃ­a para actualizar el anillo en Home.
+      // Refrescar dashboard calórico del día para actualizar el anillo en Home.
       void refreshCalorieControlDashboard(formatLocalIsoDate()).catch((err) => {
         if (__DEV__) {
           const message = err instanceof Error ? err.message : String(err);
@@ -1143,9 +1143,9 @@ export default function MiPlanScreen() {
               {/* Meal list */}
               {(selectedMealDay as any)?.isBlocked === true ? (
                 <View style={styles.emptyState}>
-                  <Text style={styles.emptyEmoji}>ðŸ”—</Text>
+                  <Text style={styles.emptyEmoji}>🔗</Text>
                   <Text style={styles.emptyTitle}>Hoy no tienes plan para tu fin de semana</Text>
-                  <Text style={styles.emptySubtext}>El fin de semana estÃ¡ bloqueado. Puedes revisar los menÃºs de la siguiente semana.</Text>
+                  <Text style={styles.emptySubtext}>El fin de semana está bloqueado. Puedes revisar los menús de la siguiente semana.</Text>
                   {nextNonBlockedDayId ? (
                     <TouchableOpacity style={styles.retryButton} onPress={() => setSelectedMealDayId(nextNonBlockedDayId)} activeOpacity={0.8}>
                       <Text style={styles.retryButtonText}>Ver siguiente semana</Text>

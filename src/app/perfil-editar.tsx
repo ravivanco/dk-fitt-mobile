@@ -11,6 +11,8 @@ import { KeyboardAwareScrollView } from '@/components/keyboard-aware-scroll-view
 import { BackButton } from '@/components/navigation/back-button';
 import { useAuth } from '@/hooks/use-auth';
 import { authStore } from '@/store/auth.store';
+import { volver } from '@/navigation/volver';
+import type { Href } from 'expo-router';
 
 export default function PerfilEditarScreen() {
   const [user, setUser] = useState<any>(null);
@@ -64,7 +66,7 @@ export default function PerfilEditarScreen() {
       // await profileService.updateProfile({ nombres, apellidos, edad: parseInt(edad) });
       
       Alert.alert('Éxito', 'Datos actualizados correctamente.');
-      router.back();
+      volver('/perfil' as Href);
     } catch (error) {
       Alert.alert('Error', 'No se pudieron guardar los cambios.');
       console.error(error);
@@ -165,7 +167,7 @@ export default function PerfilEditarScreen() {
             <View style={styles.actionButtons}>
               <TouchableOpacity
                 style={[styles.button, styles.cancelButton]}
-                onPress={() => router.back()}
+                onPress={() => volver('/perfil' as Href)}
                 disabled={loading}
               >
                 <MaterialIcons name="close" size={20} color="#0f1115" />

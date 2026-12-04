@@ -83,7 +83,7 @@ function overlayMealTrackingStatus(plan: TodayMealPlan, tracking: TodayMealPlan)
       const nextStatus = statusByTrackingId[trackingKey];
       if (!nextStatus) {
         if (__DEV__) {
-          // Solo loguear casos sospechosos donde el plan viene "pending" pero podrÃ­a tener tracking.
+          // Solo loguear casos sospechosos donde el plan viene "pending" pero podría tener tracking.
           if (trackingKey && meal.status !== 'pending' && statusByTrackingId[trackingKey] === undefined) {
             console.log('[plan][overlay-tracking] missing key', { trackingKey });
           }
@@ -171,7 +171,7 @@ function coerceToLocalIsoDateString(input: unknown): string | undefined {
   const raw = input.trim();
   if (!raw) return undefined;
   // Si viene en formato ISO con hora/zona (p.ej. "2026-05-25T00:00:00.000Z"),
-  // NO lo convertimos a Date local porque puede correrse un dÃ­a por timezone.
+  // NO lo convertimos a Date local porque puede correrse un día por timezone.
   // En su lugar, tomamos el componente de fecha tal cual.
   if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
   const parsed = new Date(raw);
@@ -911,7 +911,7 @@ function normalizeMealTrackingStatus(
   // Regla de negocio del tracking:
   // - `realizado === true` => hecho (✓)
   // - `realizado === false` + `hora_registro` => marcado como no realizado (✗)
-  // - `realizado === false` + sin `hora_registro` => aÃºn pendiente (no marcado)
+  // - `realizado === false` + sin `hora_registro` => aún pendiente (no marcado)
   if (typeof realizedFlag === 'boolean') {
     if (realizedFlag) return 'done';
     return hasRegisteredTime ? 'skip' : 'pending';
@@ -959,7 +959,7 @@ function normalizeArrayOfStrings(value: unknown): string[] {
 
     const splitByPunctuation = (text: string) =>
       text
-        .split(/(?:;\s+)|(?<=[a-zÃ¡Ã©Ã­Ã³ÃºÃ±])\.\s+/gi)
+        .split(/(?:;\s+)|(?<=[a-záéíóúñ])\.\s+/gi)
         .map((part) => part.trim())
         .filter(Boolean);
 
@@ -1092,7 +1092,7 @@ function normalizeMealDayLabel(day: WeeklyMealDayApi, fallbackIndex: number) {
 
 function normalizeMealDayId(day: WeeklyMealDayApi, fallbackIndex: number) {
   return toText(
-    // Preferimos `fecha` real del dÃ­a del plan. En algunos payloads el dÃ­a viene anidado como `dia`.
+    // Preferimos `fecha` real del día del plan. En algunos payloads el día viene anidado como `dia`.
     (day as any)?.dia?.fecha ?? day.fecha ?? day.dia_semana ?? day.id_dia_plan ?? (day as any).id ?? '',
     `day-${fallbackIndex + 1}`,
   );
@@ -1156,7 +1156,7 @@ function collectTodayMealDays(input: unknown): TodayMealDay[] {
     if (!next) break;
     payload = next;
   }
-  // Si aÃºn hay una forma `{ success, data: { ... } }`, el loop anterior ya la redujo,
+  // Si aún hay una forma `{ success, data: { ... } }`, el loop anterior ya la redujo,
   // pero si viene como `{ data: { success, data: { ... } } }` necesitamos un unwrap adicional.
   if (payload && typeof payload === 'object' && 'success' in payload && 'data' in payload) {
     payload = asObject((payload as any).data) ?? payload;
@@ -1610,7 +1610,7 @@ function collectPlanWeeksDays(weeks: NutritionPlanWeekApi[]): TodayMealDay[] {
 export async function loadTodayMealPlanFromNutritionPlan(planId: string | number): Promise<TodayMealPlan> {
   const weeks = await fetchNutritionPlanWeeks(planId);
   if (weeks.length === 0) {
-    throw new Error('El plan no devolviÃ³ semanas (weeks vacÃ­o).');
+    throw new Error('El plan no devolvió semanas (weeks vacío).');
   }
   const days = ensureUniqueTodayMealDayIds(collectPlanWeeksDays(weeks));
   const activeDay = pickActiveTodayMealDay(days);
@@ -1627,7 +1627,7 @@ export async function loadTodayMealPlanFromNutritionPlan(planId: string | number
     totalMeals,
     progressPct,
     summary: [
-      `Dia activo: ${toText(activeDay?.label ?? '', 'Sin dÃ­a activo')}`,
+      `Dia activo: ${toText(activeDay?.label ?? '', 'Sin día activo')}`,
       `Comidas realizadas: ${completedMeals}/${Math.max(totalMeals, 1)}`,
     ],
     updatedAt: activeDay?.date,
@@ -1689,7 +1689,7 @@ export async function loadTodayMealPlanFromActivePlan(): Promise<TodayMealPlan> 
     });
     if (byDateRange) return byDateRange;
 
-    // Fallback: tomar la semana mÃ¡s cercana a hoy por fecha_inicio_semana.
+    // Fallback: tomar la semana más cercana a hoy por fecha_inicio_semana.
     const byContainedDay = sortedWeeks.find((week) => {
       const days = Array.isArray((week as any).dias)
         ? (week as any).dias
@@ -1773,7 +1773,7 @@ export async function loadTodayMealPlanFromActivePlan(): Promise<TodayMealPlan> 
   const mappedDays = ensureUniqueTodayMealDayIds(filteredRawDays.map((day, index) => buildTodayMealDayFromPlanApi(day, index)));
   const daysWithWeekend = fillMissingDaysWithWeekendBlocks(mappedDays);
 
-  // Fallback: si el filtro dejÃ³ la lista vacÃ­a por fechas mal formateadas, no bloqueamos la UI.
+  // Fallback: si el filtro dejó la lista vacía por fechas mal formateadas, no bloqueamos la UI.
   const days = daysWithWeekend.length > 0
     ? daysWithWeekend
     : ensureUniqueTodayMealDayIds(
@@ -1794,7 +1794,7 @@ export async function loadTodayMealPlanFromActivePlan(): Promise<TodayMealPlan> 
     totalMeals,
     progressPct,
     summary: [
-      `Dia activo: ${toText(activeDay?.label ?? '', 'Sin dÃ­a activo')}`,
+      `Dia activo: ${toText(activeDay?.label ?? '', 'Sin día activo')}`,
       `Comidas realizadas: ${completedMeals}/${Math.max(totalMeals, 1)}`,
     ],
     updatedAt: activeDay?.date,

@@ -9,6 +9,7 @@ import { FormBackgroundDecor } from './components/form-background-decor';
 import { useOnboarding } from '../../context/onboarding-context';
 import { profileService } from '../../services/profile.service';
 import { authStore } from '../../store/auth.store';
+import { volver } from '@/navigation/volver';
 
 const { width } = Dimensions.get('window');
 
@@ -107,7 +108,7 @@ export default function Form07Deporte() {
 				isLocalValidation ? 'Paso incompleto' : 'Error al guardar',
 				message,
 				isLocalValidation
-					? [{ text: 'Volver', onPress: () => router.back() }]
+					? [{ text: 'Volver', onPress: () => volver('/formularios/form06' as Href) }]
 					: [{ text: 'Reintentar', onPress: () => setIsSaving(false) }],
 			);
 		} finally {
@@ -123,7 +124,7 @@ export default function Form07Deporte() {
 
 					<View style={styles.headerWrap}>
 						<View style={styles.headerTopRow}>
-							<TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.9}>
+							<TouchableOpacity style={styles.backButton} onPress={() => volver('/formularios/form06' as Href)} activeOpacity={0.9}>
 								<MaterialCommunityIcons name="chevron-left" size={22} color="#6f675f" />
 							</TouchableOpacity>
 							<Text style={styles.stepText}>Paso 7/7</Text>

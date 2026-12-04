@@ -148,7 +148,7 @@ export const intakeImageService = {
   },
 
   async discardAdditionalIntake(id_consumo_adicional: number | string): Promise<unknown> {
-    // Backend actualizado: eliminaciÃ³n fÃ­sica y recÃ¡lculo del control calÃ³rico
+    // Backend actualizado: eliminación física y recálculo del control calórico
     const response = await apiClient.delete(`/additional-intake/${encodeURIComponent(String(id_consumo_adicional))}`, {
       timeout: 60_000,
     });

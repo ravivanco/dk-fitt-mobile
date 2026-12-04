@@ -17,6 +17,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomNav } from '@/components/navigation/bottom-nav';
 import { BackButton } from '@/components/navigation/back-button';
 import { fetchExercisesCatalog, type ExerciseCatalogItem } from '@/services/exercise.service';
+import { volver } from '@/navigation/volver';
+import type { Href } from 'expo-router';
 
 type SportKey = 'gimnasio' | 'running' | 'futbol' | 'basquet' | 'ciclismo' | 'natacion';
 
@@ -129,7 +131,7 @@ export default function EjerciciosPorDeporteScreen() {
       <SafeAreaView style={styles.safe} edges={['top']}>
         <View style={styles.invalidWrap}>
           <Text style={styles.invalidTitle}>Deporte no válido</Text>
-          <TouchableOpacity style={styles.invalidBtn} onPress={() => router.back()}>
+          <TouchableOpacity style={styles.invalidBtn} onPress={() => volver('/ejercicios' as Href)}>
             <Text style={styles.invalidBtnText}>Volver</Text>
           </TouchableOpacity>
         </View>

@@ -140,8 +140,8 @@ const ALIMENTO_ID_MAPPING: { [key: number]: string } = {
 
 // Mapeo de alimentos a categorías por nombre (fallback)
 const categorizarAlimento = (alimento: any): string => {
-  // Si el backend ya envÃ­a una categorÃ­a/grupo, usarla como fuente de verdad
-  // para evitar clasificaciones errÃ³neas (ej: "Mora" cayendo en vegetales).
+  // Si el backend ya envía una categoría/grupo, usarla como fuente de verdad
+  // para evitar clasificaciones erróneas (ej: "Mora" cayendo en vegetales).
   const rawCategory =
     typeof alimento?.categoria === 'string'
       ? alimento.categoria
@@ -326,7 +326,7 @@ export default function DatosMedicosScreen() {
       setFoodCatalog(items);
       return items;
     } catch (error) {
-      console.warn('[datos-medicos] No se pudo cargar el catÃ¡logo de alimentos:', error);
+      console.warn('[datos-medicos] No se pudo cargar el catálogo de alimentos:', error);
     } finally {
       setFoodCatalogLoading(false);
     }
@@ -370,7 +370,7 @@ export default function DatosMedicosScreen() {
     });
 
     if (alreadySelected) {
-      setAddFoodModal((prev) => ({ ...prev, error: 'Ese alimento ya estÃ¡ agregado.' }));
+      setAddFoodModal((prev) => ({ ...prev, error: 'Ese alimento ya está agregado.' }));
       return;
     }
 
@@ -414,12 +414,12 @@ export default function DatosMedicosScreen() {
         setAddFoodModal((prev) => ({
           ...prev,
           saving: false,
-          error: 'Ese alimento ya estÃ¡ agregado.',
+          error: 'Ese alimento ya está agregado.',
         }));
         return;
       }
 
-      // Si ya existe en el catÃ¡logo para la categorÃ­a, lo agregamos (evita error "ya existe").
+      // Si ya existe en el catálogo para la categoría, lo agregamos (evita error "ya existe").
       const existingInCategory = foodCatalog.find((item) => {
         if (categorizarAlimento(item) !== categoryKey) return false;
         return normalizeText(item.nombre_alimento) === normalizedInput;
@@ -453,7 +453,7 @@ export default function DatosMedicosScreen() {
       const nextFoods = [...preferredFoods, nextFood];
       setPreferredFoods(nextFoods);
 
-      // Mantener el catÃ¡logo local alineado (si el backend devolviÃ³ un alimento existente por idempotencia).
+      // Mantener el catálogo local alineado (si el backend devolvió un alimento existente por idempotencia).
       if (createdId) {
         setFoodCatalog((prev) => {
           const id = Number(createdId);
@@ -463,7 +463,7 @@ export default function DatosMedicosScreen() {
         });
       }
 
-      // (La actualizaciÃ³n del estado ya se hizo con `nextFoods`)
+      // (La actualización del estado ya se hizo con `nextFoods`)
 
       // Mejor esfuerzo: persistir también como preferido en el perfil (si el backend acepta update parcial).
       if (createdId) {
@@ -530,7 +530,7 @@ export default function DatosMedicosScreen() {
       setAddFoodModal((prev) => ({
         ...prev,
         saving: false,
-        error: 'No pudimos guardar el alimento. Si ya existe, selecciÃ³nalo o cambia el nombre.',
+        error: 'No pudimos guardar el alimento. Si ya existe, selecciónalo o cambia el nombre.',
       }));
     }
   };
@@ -645,7 +645,7 @@ export default function DatosMedicosScreen() {
         // Si ya es objeto con nombre, lo respetamos.
         if (item && typeof item === 'object') return item;
 
-        // Si es ID (number/string), intentamos resolverlo contra el catÃ¡logo.
+        // Si es ID (number/string), intentamos resolverlo contra el catálogo.
         const id = getFoodId(item);
         if (!id) return null;
         const resolved = foodCatalog.find((c) => c.id_alimento === id);
@@ -904,7 +904,7 @@ export default function DatosMedicosScreen() {
                           <Text style={styles.modalSuggestionsEmpty}>
                             {query.length > 0
                               ? 'No encontramos coincidencias. Puedes crear uno nuevo.'
-                              : 'No hay mÃ¡s alimentos disponibles para agregar.'}
+                              : 'No hay más alimentos disponibles para agregar.'}
                           </Text>
                         );
                       }

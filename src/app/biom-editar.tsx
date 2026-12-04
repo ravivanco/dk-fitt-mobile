@@ -7,6 +7,8 @@ import { router } from 'expo-router';
 import { FormBackgroundDecor } from '@/components/forms/components/form-background-decor';
 import { KeyboardAwareScrollView } from '@/components/keyboard-aware-scroll-view';
 import { BackButton } from '@/components/navigation/back-button';
+import { volver } from '@/navigation/volver';
+import type { Href } from 'expo-router';
 
 export default function BiomEditarScreen() {
   const [peso, setPeso] = useState('');
@@ -27,7 +29,7 @@ export default function BiomEditarScreen() {
       // await bioimpedanciaService.saveMeasurement({...});
       
       Alert.alert('Éxito', 'Datos de bioimpedancia registrados correctamente.');
-      router.back();
+      volver('/perfil' as Href);
     } catch (error) {
       Alert.alert('Error', 'No se pudieron guardar los datos.');
       console.error(error);
@@ -140,7 +142,7 @@ export default function BiomEditarScreen() {
             <View style={styles.actionButtons}>
               <TouchableOpacity
                 style={[styles.button, styles.cancelButton]}
-                onPress={() => router.back()}
+                onPress={() => volver('/perfil' as Href)}
                 disabled={loading}
               >
                 <Text style={styles.cancelButtonText}>Cancelar</Text>

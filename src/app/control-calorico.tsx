@@ -534,7 +534,7 @@ export default function ControlCaloricoScreen() {
       } else {
         const message = typeof error?.message === 'string' ? error.message : '';
         if (message.toLowerCase().includes('subir la imagen')) {
-          Alert.alert('Error', 'No se pudo subir la imagen. Verifica tu conexiÃ³n.');
+          Alert.alert('Error', 'No se pudo subir la imagen. Verifica tu conexión.');
         } else {
           Alert.alert('Error', 'No se pudo analizar la imagen. Intenta de nuevo.');
         }
