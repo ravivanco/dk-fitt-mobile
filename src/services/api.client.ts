@@ -2,6 +2,7 @@ import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'ax
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { ApiErrorResponse } from '../types/auth.types';
+import { clearUserData, currentSessionEpoch, SessionChangedError, withSessionLock } from '../store/user-data';
 
 /**
  * URL base de la API.
@@ -85,14 +86,49 @@ async function isStoredSessionInactive() {
 }
 
 async function clearStoredSession() {
-  await AsyncStorage.multiRemove([SESSION_KEY, LAST_ACTIVITY_KEY]);
   delete apiClient.defaults.headers.common['Authorization'];
+  await clearUserData();
 }
 
-async function refreshStoredSession(session: StoredSession) {
-  const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
-    refresh_token: session.refresh_token,
-  });
+function isPublicAuthUrl(url: string) {
+  return url.includes('/auth/login') || url.includes('/auth/register') || url.includes('/auth/refresh');
+}
+
+/** El servidor rechazó el refresh_token (no es un fallo de red): la sesión ya no sirve. */
+function isRefreshRejected(error: unknown) {
+  const status = (error as AxiosError)?.response?.status;
+  return status === 400 || status === 401 || status === 403;
+}
+
+// Un solo refresh a la vez: si el backend rota el refresh_token, dos refrescos en paralelo
+// harían fallar al segundo y cerrarían la sesión.
+// Se comparte solo entre peticiones del mismo refresh_token: otra cuenta nunca recibe este resultado.
+let refreshInFlight: { token: string; promise: Promise<StoredSession> } | null = null;
+
+function refreshStoredSession(session: StoredSession) {
+  if (refreshInFlight?.token !== session.refresh_token) {
+    const promise = doRefreshStoredSession(session).finally(() => {
+      if (refreshInFlight?.promise === promise) refreshInFlight = null;
+    });
+    refreshInFlight = { token: session.refresh_token, promise };
+  }
+  return refreshInFlight.promise;
+}
+
+async function doRefreshStoredSession(session: StoredSession) {
+  const epoch = currentSessionEpoch();
+  let response;
+  try {
+    response = await axios.post(
+      `${API_BASE_URL}/auth/refresh`,
+      { refresh_token: session.refresh_token },
+      { timeout: 15000 },
+    );
+  } catch (error) {
+    // Un rechazo que llega cuando ya hay otra sesión no debe borrarla.
+    if (epoch !== currentSessionEpoch()) throw new SessionChangedError();
+    throw error;
+  }
   const payload = extractRefreshPayload(response.data);
   const { access_token, refresh_token, expires_in } = payload;
 
@@ -100,16 +136,31 @@ async function refreshStoredSession(session: StoredSession) {
     throw new Error('No se pudo renovar la sesion.');
   }
 
-  const nextSession = {
-    ...session,
-    access_token,
-    refresh_token: refresh_token ?? session.refresh_token,
-    expires_at: expires_in ? Date.now() + expires_in * 1000 : session.expires_at,
-  };
+  return withSessionLock(async () => {
+    // Si se cerró sesión (o entró otra cuenta) durante el refresh, no revivimos la sesión anterior.
+    const rawCurrent = await AsyncStorage.getItem(SESSION_KEY);
+    const current = rawCurrent ? (JSON.parse(rawCurrent) as StoredSession) : null;
+    if (epoch !== currentSessionEpoch() || !current || current.refresh_token !== session.refresh_token) {
+      throw new SessionChangedError();
+    }
 
-  await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(nextSession));
-  apiClient.defaults.headers.common['Authorization'] = `Bearer ${access_token}`;
-  return nextSession;
+    // Partimos de lo guardado ahora para no pisar cambios hechos durante el refresh (p. ej. updateUser).
+    const nextSession = {
+      ...current,
+      access_token,
+      refresh_token: refresh_token ?? current.refresh_token,
+      expires_at: expires_in ? Date.now() + expires_in * 1000 : current.expires_at,
+    };
+
+    await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(nextSession));
+    if (epoch !== currentSessionEpoch()) {
+      // El logout corrió mientras escribíamos: deshacemos la escritura y no tocamos el header.
+      await AsyncStorage.removeItem(SESSION_KEY);
+      throw new SessionChangedError();
+    }
+    apiClient.defaults.headers.common['Authorization'] = `Bearer ${access_token}`;
+    return nextSession;
+  });
 }
 
 /**
@@ -119,11 +170,9 @@ async function refreshStoredSession(session: StoredSession) {
  */
 apiClient.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
-    const requestUrl = config.url ?? '';
-    const isPublicAuthRequest =
-      requestUrl.includes('/auth/login') ||
-      requestUrl.includes('/auth/register') ||
-      requestUrl.includes('/auth/refresh');
+    const isPublicAuthRequest = isPublicAuthUrl(config.url ?? '');
+    // Marca la sesión con la que sale la petición; el interceptor de 401 la compara.
+    (config as any)._sessionEpoch = currentSessionEpoch();
 
     try {
       const rawSession = isPublicAuthRequest ? null : await AsyncStorage.getItem(SESSION_KEY);
@@ -135,14 +184,25 @@ apiClient.interceptors.request.use(
         }
 
         const session = JSON.parse(rawSession) as StoredSession;
-        const shouldRefresh = Date.now() > session.expires_at - 60_000;
-        const nextSession = shouldRefresh && session.refresh_token
-          ? await refreshStoredSession(session)
-          : session;
+        let accessToken = session.access_token;
 
-        config.headers.Authorization = `Bearer ${nextSession.access_token}`;
+        if (Date.now() > session.expires_at - 60_000 && session.refresh_token) {
+          try {
+            accessToken = (await refreshStoredSession(session)).access_token;
+          } catch (error) {
+            if (error instanceof SessionChangedError) return Promise.reject(error);
+            if (isRefreshRejected(error)) throw error;
+            // Fallo transitorio (sin red, 5xx): si el token aún no vence, seguimos con él.
+            if (Date.now() >= session.expires_at) {
+              return Promise.reject(new Error('Sin conexión. Verifica tu internet e intenta de nuevo.'));
+            }
+          }
+        }
+
+        config.headers.Authorization = `Bearer ${accessToken}`;
       }
     } catch {
+      // Refresh rechazado por el servidor o sesión guardada ilegible: hay que volver a entrar.
       await clearStoredSession();
       router.replace('/auth/login');
       return Promise.reject(new Error('Sesion finalizada. Por favor, ingresa de nuevo.'));
@@ -246,23 +306,42 @@ apiClient.interceptors.response.use(
     }
     
     // Si el error es 401 (Token expirado/inválido), intentamos renovar
-    if (error.response?.status === 401 && originalRequest && !(originalRequest as any)._retry) {
+    // Un 401 de /auth/login es "credenciales inválidas", no un token vencido: no se refresca.
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !isPublicAuthUrl(originalRequest.url ?? '') &&
+      !(originalRequest as any)._retry
+    ) {
       (originalRequest as any)._retry = true;
+      // La petición salió con una sesión que ya no existe: no se reintenta con la cuenta actual
+      // ni se borra la sesión nueva.
+      if ((originalRequest as any)._sessionEpoch !== currentSessionEpoch()) {
+        return Promise.reject(new SessionChangedError());
+      }
       try {
         const rawSession = await AsyncStorage.getItem(SESSION_KEY);
+        if ((originalRequest as any)._sessionEpoch !== currentSessionEpoch()) {
+          return Promise.reject(new SessionChangedError());
+        }
         if (rawSession) {
           const session = JSON.parse(rawSession) as StoredSession;
-          if (session.refresh_token) {
-            const nextSession = await refreshStoredSession(session);
-            
-            if (originalRequest.headers) {
-               originalRequest.headers.Authorization = `Bearer ${nextSession.access_token}`;
-            }
-            
-            return apiClient(originalRequest);
+          if (!session.refresh_token) throw new Error('Sesión sin refresh_token.');
+
+          const nextSession = await refreshStoredSession(session);
+          if ((originalRequest as any)._sessionEpoch !== currentSessionEpoch()) {
+            return Promise.reject(new SessionChangedError());
           }
+          if (originalRequest.headers) {
+            originalRequest.headers.Authorization = `Bearer ${nextSession.access_token}`;
+          }
+          return apiClient(originalRequest);
         }
       } catch (refreshErr) {
+        if (refreshErr instanceof SessionChangedError) return Promise.reject(refreshErr);
+        if ((refreshErr as AxiosError)?.isAxiosError && !isRefreshRejected(refreshErr)) {
+          return Promise.reject(new Error('Sin conexión. Verifica tu internet e intenta de nuevo.'));
+        }
         await clearStoredSession();
         router.replace('/auth/login');
         return Promise.reject(new Error('Sesión finalizada de forma segura. Por favor, ingresa de nuevo para continuar.'));

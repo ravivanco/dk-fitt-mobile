@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, type Href } from 'expo-router';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   ActivityIndicator,
@@ -55,9 +55,11 @@ export default function LoginScreen() {
     });
   };
 
-  if (error) {
+  // En un efecto, no en el render: si no, cada re-render (p. ej. al escribir) apila otra alerta.
+  useEffect(() => {
+    if (!error) return;
     Alert.alert('Error', error, [{ text: 'OK', onPress: clearError }]);
-  }
+  }, [error, clearError]);
 
   return (
     <View style={styles.container}>

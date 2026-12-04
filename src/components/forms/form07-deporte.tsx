@@ -64,18 +64,8 @@ export default function Form07Deporte() {
 
 			// 3. Actualizar el usuario en AsyncStorage para que
 			//    formulario_completado = true en la próxima apertura
-			const session = await authStore.loadSession();
-			if (session) {
-				await authStore.saveSession({
-					access_token: session.access_token,
-					refresh_token: session.refresh_token,
-					expires_in: 900,
-					user: {
-						...session.user,
-						formulario_completado: true,
-					},
-				});
-			}
+			//    (solo el usuario: reescribir la sesión cambiaba su expiración real)
+			await authStore.updateUser({ formulario_completado: true });
 
 			// 4. Limpiar el contexto del onboarding
 			resetData();

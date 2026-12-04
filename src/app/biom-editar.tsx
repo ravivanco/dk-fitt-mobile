@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StyleSheet, Text, TouchableOpacity, View, TextInput, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,46 +7,70 @@ import { FormBackgroundDecor } from '@/components/forms/components/form-backgrou
 import { KeyboardAwareScrollView } from '@/components/keyboard-aware-scroll-view';
 import { BackButton } from '@/components/navigation/back-button';
 import { volver } from '@/navigation/volver';
+import { apiClient } from '@/services/api.client';
+import { saveDailyWeight } from '@/services/calorie.service';
+import { authStore } from '@/store/auth.store';
 import type { Href } from 'expo-router';
+
+type Evaluacion = {
+  fecha_evaluacion?: string;
+  altura_cm?: string | number;
+  porcentaje_grasa?: string | number;
+  masa_muscular_kg?: string | number;
+  imc?: string | number;
+};
+
+// La bioimpedancia la registra la nutricionista (POST /clinical-evaluations); el paciente solo la ve
+// y puede registrar su peso (POST /weight-records).
+function mostrar(value: string | number | undefined, unidad: string) {
+  const n = Number(value);
+  return value !== undefined && value !== null && value !== '' && Number.isFinite(n) ? `${n} ${unidad}`.trim() : '—';
+}
 
 export default function BiomEditarScreen() {
   const [peso, setPeso] = useState('');
-  const [altura, setAltura] = useState('');
-  const [masaMuscular, setMasaMuscular] = useState('');
-  const [porcentajeGrasa, setPorcentajeGrasa] = useState('');
+  const [evaluacion, setEvaluacion] = useState<Evaluacion | null>(null);
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiClient.get('/clinical-evaluations/me/history');
+        const lista = res.data?.data;
+        if (active && Array.isArray(lista) && lista.length > 0) {
+          setEvaluacion(lista[0]);
+          return;
+        }
+      } catch {
+        // Sin historial en el API: usamos la evaluación guardada en la sesión.
+      }
+      const user = await authStore.getUser();
+      if (active) setEvaluacion((user?.evaluacion_clinica as Evaluacion | undefined) ?? null);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleSave = async () => {
-    if (!peso.trim() || !altura.trim()) {
-      Alert.alert('Error', 'Por favor completa los campos de peso y altura.');
+    const valor = Number(peso.replace(',', '.'));
+    // Mismas reglas que CreateWeightRecordDto del backend.
+    if (!Number.isFinite(valor) || valor < 20 || valor > 499) {
+      Alert.alert('Peso inválido', 'Ingresa un peso entre 20 y 499 kg.');
       return;
     }
 
     setLoading(true);
     try {
-      // TODO: Implementar llamada a API para guardar datos de bioimpedancia
-      // await bioimpedanciaService.saveMeasurement({...});
-      
-      Alert.alert('Éxito', 'Datos de bioimpedancia registrados correctamente.');
+      await saveDailyWeight(valor);
+      Alert.alert('Peso registrado', `Guardamos ${valor.toFixed(2)} kg.`);
       volver('/perfil' as Href);
     } catch (error) {
-      Alert.alert('Error', 'No se pudieron guardar los datos.');
-      console.error(error);
+      Alert.alert('No se pudo guardar', error instanceof Error ? error.message : 'Intenta de nuevo.');
     } finally {
       setLoading(false);
     }
-  };
-
-  const calculateIMC = () => {
-    if (peso && altura) {
-      const alt = parseFloat(altura);
-      const p = parseFloat(peso);
-      if (alt > 0 && p > 0) {
-        const imc = p / (alt * alt);
-        return imc.toFixed(1);
-      }
-    }
-    return '—';
   };
 
   return (
@@ -63,19 +87,11 @@ export default function BiomEditarScreen() {
           </View>
 
           <View style={styles.content}>
-            <Text style={styles.subtitle}>Registra tus medidas corporales.</Text>
-
-            {/* Info Card */}
-            <View style={styles.infoCard}>
-              <MaterialCommunityIcons name="information" size={18} color="#f5a623" />
-              <Text style={styles.infoText}>
-                Estos datos fueron medidos con la nutricionista. Actualiza cuando tengas nuevas mediciones.
-              </Text>
-            </View>
+            <Text style={styles.subtitle}>Registra tu peso y revisa tus medidas corporales.</Text>
 
             {/* Campo: Peso */}
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Peso (kg) *</Text>
+              <Text style={styles.label}>Peso de hoy (kg) *</Text>
               <TextInput
                 style={styles.input}
                 placeholder="Ej: 75.5"
@@ -83,58 +99,38 @@ export default function BiomEditarScreen() {
                 value={peso}
                 onChangeText={setPeso}
                 keyboardType="decimal-pad"
+                maxLength={6}
                 editable={!loading}
               />
             </View>
 
-            {/* Campo: Altura */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Altura (m) *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Ej: 1.75"
-                placeholderTextColor="#c4bfb6"
-                value={altura}
-                onChangeText={setAltura}
-                keyboardType="decimal-pad"
-                editable={!loading}
-              />
+            {/* Bioimpedancia de solo lectura */}
+            <View style={styles.infoCard}>
+              <MaterialCommunityIcons name="information" size={18} color="#f5a623" />
+              <Text style={styles.infoText}>
+                La registra tu nutricionista
+                {evaluacion?.fecha_evaluacion ? ` (última: ${String(evaluacion.fecha_evaluacion).slice(0, 10)})` : ''}.
+              </Text>
             </View>
 
-            {/* IMC Automático */}
-            {(peso || altura) && (
-              <View style={styles.imcCard}>
-                <Text style={styles.imcLabel}>IMC Calculado</Text>
-                <Text style={styles.imcValue}>{calculateIMC()}</Text>
-              </View>
-            )}
-
-            {/* Campo: Masa Muscular */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Masa Muscular (%)</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Ej: 32"
-                placeholderTextColor="#c4bfb6"
-                value={masaMuscular}
-                onChangeText={setMasaMuscular}
-                keyboardType="decimal-pad"
-                editable={!loading}
-              />
+            <View style={styles.imcCard}>
+              <Text style={styles.imcLabel}>IMC</Text>
+              <Text style={styles.imcValue}>{mostrar(evaluacion?.imc, '')}</Text>
             </View>
 
-            {/* Campo: Porcentaje de Grasa */}
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Porcentaje de Grasa Corporal (%)</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Ej: 18"
-                placeholderTextColor="#c4bfb6"
-                value={porcentajeGrasa}
-                onChangeText={setPorcentajeGrasa}
-                keyboardType="decimal-pad"
-                editable={!loading}
-              />
+              <Text style={styles.label}>Altura</Text>
+              <Text style={[styles.input, styles.readOnly]}>{mostrar(evaluacion?.altura_cm, 'cm')}</Text>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Masa muscular</Text>
+              <Text style={[styles.input, styles.readOnly]}>{mostrar(evaluacion?.masa_muscular_kg, 'kg')}</Text>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Porcentaje de grasa corporal</Text>
+              <Text style={[styles.input, styles.readOnly]}>{mostrar(evaluacion?.porcentaje_grasa, '%')}</Text>
             </View>
 
             {/* Botones de acción */}
@@ -154,7 +150,7 @@ export default function BiomEditarScreen() {
               >
                 <MaterialCommunityIcons name="check" size={18} color="#ffffff" />
                 <Text style={styles.saveButtonText}>
-                  {loading ? 'Guardando...' : 'Guardar Medidas'}
+                  {loading ? 'Guardando...' : 'Guardar peso'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -288,6 +284,10 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: '#ffffff',
+  },
+  readOnly: {
+    backgroundColor: '#f8f6f1',
+    color: '#5f564d',
   },
   bottomSpacer: {
     height: 40,

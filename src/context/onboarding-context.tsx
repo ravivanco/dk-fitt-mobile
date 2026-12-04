@@ -3,8 +3,11 @@ import React, {
   useContext,
   useState,
   useCallback,
+  useEffect,
   ReactNode,
 } from 'react';
+
+import { onUserDataCleared } from '@/store/user-data';
 
 /**
  * Estructura completa del formulario de onboarding.
@@ -79,6 +82,9 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   const resetData = useCallback(() => {
     setData(INITIAL_DATA);
   }, []);
+
+  // El provider vive en la raíz: sin esto, las respuestas médicas a medias sobreviven al cambio de cuenta.
+  useEffect(() => onUserDataCleared(resetData), [resetData]);
 
   return (
     <OnboardingContext.Provider value={{ data, updateData, resetData }}>

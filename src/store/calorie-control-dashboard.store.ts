@@ -1,10 +1,13 @@
 import type { CalorieControlDashboard } from '@/services/calorie-control.service';
 import { fetchCalorieControlDashboard } from '@/services/calorie-control.service';
+import { currentSessionEpoch, onUserDataCleared } from '@/store/user-data';
 
 type Listener = () => void;
 
 const dashboardsByDate = new Map<string, CalorieControlDashboard>();
 const listenersByDate = new Map<string, Set<Listener>>();
+
+onUserDataCleared(() => dashboardsByDate.clear());
 
 function notify(date: string) {
   const listeners = listenersByDate.get(date);
@@ -40,8 +43,10 @@ export function subscribeCalorieControlDashboard(date: string, listener: Listene
 }
 
 export async function refreshCalorieControlDashboard(date: string): Promise<CalorieControlDashboard> {
+  const epoch = currentSessionEpoch();
   const dashboard = await fetchCalorieControlDashboard(date);
-  setCachedCalorieControlDashboard(date, dashboard);
+  // Una respuesta que llega tras cerrar sesión no debe repoblar el caché de la cuenta siguiente.
+  if (epoch === currentSessionEpoch()) setCachedCalorieControlDashboard(date, dashboard);
   return dashboard;
 }
 
