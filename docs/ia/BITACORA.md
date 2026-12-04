@@ -2,6 +2,12 @@
 
 Entradas nuevas ARRIBA. Máximo 5 líneas. Siempre indica la persona y la IA.
 
+## 2026-12-03 21:37 - Richard (Claude Code) - Auditoría: grupos 1 y 2 (T-9, T-11 a T-17, T-20, T-24) + T-33
+- Hice: rama richard/auditoria-ui con 3 commits (b3f9e1d grupo 1, b41925a grupo 2, 4d31987 efectos que halló Antigravity). Sesión: refresh en una vuelta y con timeout, época y candado al cambiar de cuenta, borrado de datos al salir, revocación del token. Sin "Éxito" falso; logs mudos en producción; tema claro; expo install --fix. tsc OK y Codex revisó cada grupo. Sin push.
+- Archivos: src/services (api.client, calorie, profile, auth), src/store (auth.store, user-data NUEVO, calorie-control-dashboard), app/ (biom-editar, perfil-editar, perfil, home, login, _layout), form07, auth-session-guard, onboarding-context, app.json, package*.json.
+- Estado: falta probar en el emulador (recompilar el APK: cambiaron app.json y dependencias). Propuestas enviadas para T-10, T-18, T-19 y T-21; nuevas: T-34, T-35 y T-36.
+- Sigue: Richard prueba en el emulador (T-4) y aprueba las propuestas y `npm audit fix` (T-35); luego el grupo 3 (T-22, T-23, T-25, T-26, T-30).
+
 ## 2026-12-03 20:04 - Richard (Claude Code) - T-6 y T-7
 - Hice: el splash se oculta en deep link (T-6) y BackButton recibe fallbackHref (T-7). tsc sin errores. Codex revisó y aprobó (el conector consultar_codex ya funciona). Commit d7ffe2a en richard/fix-navegacion (sin push).
 - Archivos: src/app/_layout.tsx, biom-editar.tsx, perfil-editar.tsx, ejercicios/[deporte].tsx, docs/ia/TABLERO.md y BITACORA.md.
