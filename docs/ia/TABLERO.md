@@ -2,6 +2,7 @@
 
 Etiquetas: #claude (Arquitecto) | #codex (Implementador) | #antigravity (Analista) | #richard | #damarys
 Si una tarea está "en curso", pon quién la tiene: `(en curso: Damarys)`.
+Numeración: desde 2026-12-03 las tareas nuevas usan el prefijo `APP-` (APP-1, APP-2…). Las T-xx existentes conservan su número.
 
 ## Pendiente
 - [ ] T-1 Completar [[Idea y requisitos]] con el estado real del proyecto #richard
