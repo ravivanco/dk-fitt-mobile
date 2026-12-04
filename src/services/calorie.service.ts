@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { apiClient } from '@/services/api.client';
 import { authStore } from '@/store/auth.store';
+import { currentSessionEpoch, withSessionLock } from '@/store/user-data';
 import { intakeImageService } from '@/services/intake-image.service';
 import { IntakeEstimation } from '@/types/intake.types';
 import type { AdditionalIntakeRequest, AdditionalIntakeRecord } from '@/types/intake.types';
@@ -543,9 +544,18 @@ async function getDashboardStorageKey(): Promise<string> {
   return userId ? `${STORAGE_KEY_BASE}:${userId}` : `${STORAGE_KEY_BASE}:anonymous`;
 }
 
-async function persistDashboard(dashboard: CalorieDashboard) {
-  const storageKey = await getDashboardStorageKey();
-  await AsyncStorage.setItem(storageKey, JSON.stringify(dashboard));
+/**
+ * `epoch`: época de sesión con la que empezó la operación. Si hubo logout o cambio de cuenta
+ * entretanto, no se escribe (evita guardar datos de la cuenta anterior en la clave de la nueva).
+ */
+async function persistDashboard(dashboard: CalorieDashboard, epoch = currentSessionEpoch()) {
+  await withSessionLock(async () => {
+    if (epoch !== currentSessionEpoch()) return;
+    const storageKey = await getDashboardStorageKey();
+    // Sin usuario no hay a quién guardarle el dashboard (antes quedaba una clave ':anonymous' huérfana).
+    if (storageKey.endsWith(':anonymous')) return;
+    await AsyncStorage.setItem(storageKey, JSON.stringify(dashboard));
+  });
 }
 
 async function createInitialWeightEntry() {
@@ -605,7 +615,8 @@ export async function loadWeightHistory(limit = 30): Promise<WeightEntry[]> {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export async function loadCalorieDashboard(): Promise<CalorieDashboard> {
+/** `epoch`: la de la operación que pide la carga, para no escribir si la sesión cambió entretanto. */
+export async function loadCalorieDashboard(epoch = currentSessionEpoch()): Promise<CalorieDashboard> {
   const storageKey = await getDashboardStorageKey();
   const raw = await AsyncStorage.getItem(storageKey);
   const storedPlan = await AsyncStorage.getItem(PLAN_KEY);
@@ -645,7 +656,7 @@ export async function loadCalorieDashboard(): Promise<CalorieDashboard> {
       macros: targetMacros,
       weightEntries: initialWeights,
     };
-    await persistDashboard(created);
+    await persistDashboard(created, epoch);
     return created;
   }
 
@@ -668,11 +679,11 @@ export async function loadCalorieDashboard(): Promise<CalorieDashboard> {
 
     if (normalized.weightEntries.length === 0) {
       normalized.weightEntries = await createInitialWeightEntry();
-      await persistDashboard(normalized);
+      await persistDashboard(normalized, epoch);
     }
 
     if (shouldResetDay) {
-      await persistDashboard(normalized);
+      await persistDashboard(normalized, epoch);
     }
 
     return normalized;
@@ -687,12 +698,13 @@ export async function loadCalorieDashboard(): Promise<CalorieDashboard> {
       weightEntries: initialWeights,
       planActive: storedPlan !== 'false',
     };
-    await persistDashboard(fallback);
+    await persistDashboard(fallback, epoch);
     return fallback;
   }
 }
 
 export async function saveDailyWeight(value: number): Promise<SaveDailyWeightResult> {
+  const epoch = currentSessionEpoch();
   const response = await apiClient.post<{ success: true; data: WeightRecordApiResponse; message?: string }>(
     '/weight-records',
     {
@@ -701,13 +713,13 @@ export async function saveDailyWeight(value: number): Promise<SaveDailyWeightRes
   );
 
   const savedEntry = normalizeWeightRecord(response.data.data);
-  const dashboard = await loadCalorieDashboard();
+  const dashboard = await loadCalorieDashboard(epoch);
   const cleaned = dashboard.weightEntries.filter((entry) => entry.date !== savedEntry.date);
   const updated: CalorieDashboard = {
     ...dashboard,
     weightEntries: [savedEntry, ...cleaned].sort((a, b) => b.date.localeCompare(a.date)),
   };
-  await persistDashboard(updated);
+  await persistDashboard(updated, epoch);
   return {
     dashboard: updated,
     record: response.data.data,
@@ -805,7 +817,8 @@ export async function estimateMealFromUploadedImage(params: {
 }
 
 export async function confirmEstimatedMeal(estimate: FoodEstimate): Promise<CalorieDashboard> {
-  const dashboard = await loadCalorieDashboard();
+  const epoch = currentSessionEpoch();
+  const dashboard = await loadCalorieDashboard(epoch);
 
   const updatedMacros = withNormalizedMacros(
     dashboard.macros.map((macro) => ({
@@ -827,7 +840,7 @@ export async function confirmEstimatedMeal(estimate: FoodEstimate): Promise<Calo
     ].slice(0, 6),
   };
 
-  await persistDashboard(updated);
+  await persistDashboard(updated, epoch);
   return updated;
 }
 
@@ -835,7 +848,8 @@ async function applyAdditionalIntakeToDashboard(params: {
   id_consumo_adicional: number | string;
   calories: number;
 }): Promise<CalorieDashboard> {
-  const dashboard = await loadCalorieDashboard();
+  const epoch = currentSessionEpoch();
+  const dashboard = await loadCalorieDashboard(epoch);
   const trackingKey = `additional:${params.id_consumo_adicional}`;
 
   if (dashboard.trackedMeals[trackingKey]) {
@@ -858,7 +872,7 @@ async function applyAdditionalIntakeToDashboard(params: {
     },
   };
 
-  await persistDashboard(updated);
+  await persistDashboard(updated, epoch);
   return updated;
 }
 
@@ -904,12 +918,13 @@ export async function discardAdditionalIntakeOnBackend(id_consumo_adicional: num
 }
 
 export async function setDailyCalorieTarget(target: number): Promise<CalorieDashboard> {
-  const dashboard = await loadCalorieDashboard();
+  const epoch = currentSessionEpoch();
+  const dashboard = await loadCalorieDashboard(epoch);
   const updated: CalorieDashboard = {
     ...dashboard,
     dailyTarget: Math.max(900, Math.round(target)),
   };
-  await persistDashboard(updated);
+  await persistDashboard(updated, epoch);
   return updated;
 }
 
@@ -918,7 +933,8 @@ export async function applyTrackedMeal(
   calories: number,
   macroImpact: Record<MacroKey, number>,
 ): Promise<CalorieDashboard> {
-  const dashboard = await loadCalorieDashboard();
+  const epoch = currentSessionEpoch();
+  const dashboard = await loadCalorieDashboard(epoch);
 
   if (dashboard.trackedMeals[mealId]) {
     return dashboard;
@@ -944,12 +960,13 @@ export async function applyTrackedMeal(
     },
   };
 
-  await persistDashboard(updated);
+  await persistDashboard(updated, epoch);
   return updated;
 }
 
 export async function removeTrackedMeal(mealId: string): Promise<CalorieDashboard> {
-  const dashboard = await loadCalorieDashboard();
+  const epoch = currentSessionEpoch();
+  const dashboard = await loadCalorieDashboard(epoch);
   const trackedMeal = dashboard.trackedMeals[mealId];
 
   if (!trackedMeal) {
@@ -973,7 +990,7 @@ export async function removeTrackedMeal(mealId: string): Promise<CalorieDashboar
     trackedMeals: nextTrackedMeals,
   };
 
-  await persistDashboard(updated);
+  await persistDashboard(updated, epoch);
   return updated;
 }
 

@@ -380,7 +380,7 @@ export default function PerfilScreen() {
                   style={styles.editButtonGradient}
                 >
                   <MaterialIcons name="edit" size={18} color="white" />
-                  <Text style={styles.editButtonText}>Editar Perfil</Text>
+                  <Text style={styles.editButtonText}>Ver mis datos</Text>
                 </LinearGradient>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.actionButton, isLoading && styles.logoutButtonDisabled]} activeOpacity={0.85} onPress={() => void logout()} disabled={isLoading}>

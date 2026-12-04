@@ -98,9 +98,27 @@ async function isStoredSessionInactive() {
   return Date.now() - lastActivityAt >= SESSION_INACTIVITY_LIMIT_MS;
 }
 
-async function clearStoredSession() {
-  delete apiClient.defaults.headers.common['Authorization'];
-  await clearUserData();
+/**
+ * Revoca el refresh_token en el servidor sin esperar ni pasar por los interceptores.
+ * Para los cierres por inactividad: la sesión local se borra igual aunque esto falle
+ * (sin red o con el access_token ya vencido).
+ */
+export function revokeRefreshToken(session: { access_token?: string; refresh_token?: string } | null) {
+  if (!session?.refresh_token || !session.access_token) return;
+  void axios
+    .post(
+      `${API_BASE_URL}/auth/logout`,
+      { refresh_token: session.refresh_token },
+      { headers: { Authorization: `Bearer ${session.access_token}` }, timeout: 15000 },
+    )
+    .catch(() => undefined);
+}
+
+async function clearStoredSession(onlyIfEpoch?: number) {
+  // Si la petición es de una sesión anterior, no se borra la actual (lo decide clearUserData dentro del candado).
+  const cleared = await clearUserData(onlyIfEpoch);
+  if (cleared) delete apiClient.defaults.headers.common['Authorization'];
+  return cleared;
 }
 
 function isPublicAuthUrl(url: string) {
@@ -193,7 +211,12 @@ apiClient.interceptors.request.use(
         // El logout debe poder salir aunque la sesión esté inactiva: es lo que revoca el token.
         const isLogout = (config.url ?? '').includes('/auth/logout');
         if (!isLogout && (await isStoredSessionInactive())) {
-          await clearStoredSession();
+          try {
+            revokeRefreshToken(JSON.parse(rawSession) as StoredSession);
+          } catch {
+            // Sesión ilegible: no hay token que revocar.
+          }
+          if (!(await clearStoredSession((config as any)._sessionEpoch))) return Promise.reject(new SessionChangedError());
           router.replace('/auth/login');
           return Promise.reject(new Error('Sesion cerrada por inactividad.'));
         }
@@ -223,7 +246,7 @@ apiClient.interceptors.request.use(
       }
     } catch {
       // Refresh rechazado por el servidor o sesión guardada ilegible: hay que volver a entrar.
-      await clearStoredSession();
+      if (!(await clearStoredSession((config as any)._sessionEpoch))) return Promise.reject(new SessionChangedError());
       router.replace('/auth/login');
       return Promise.reject(new Error('Sesion finalizada. Por favor, ingresa de nuevo.'));
     }
@@ -362,7 +385,9 @@ apiClient.interceptors.response.use(
         if ((refreshErr as AxiosError)?.isAxiosError && !isRefreshRejected(refreshErr)) {
           return Promise.reject(new Error('Sin conexión. Verifica tu internet e intenta de nuevo.'));
         }
-        await clearStoredSession();
+        if (!(await clearStoredSession((originalRequest as any)._sessionEpoch))) {
+          return Promise.reject(new SessionChangedError());
+        }
         router.replace('/auth/login');
         return Promise.reject(new Error('Sesión finalizada de forma segura. Por favor, ingresa de nuevo para continuar.'));
       }

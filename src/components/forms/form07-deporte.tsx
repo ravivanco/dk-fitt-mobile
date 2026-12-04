@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FormBackgroundDecor } from './components/form-background-decor';
 import { useOnboarding } from '../../context/onboarding-context';
-import { profileService } from '../../services/profile.service';
+import { OnboardingIncompleteError, profileService } from '../../services/profile.service';
 import { authStore } from '../../store/auth.store';
 import { volver } from '@/navigation/volver';
 
@@ -84,8 +84,8 @@ export default function Form07Deporte() {
 				}
 			}
 
-			// Si es un error de validación local (campo vacío), mostrar mensaje directo
-			const isLocalValidation = error instanceof Error && !backendData;
+			// Solo un paso sin completar manda de vuelta a form06; un 5xx o la falta de red se reintentan.
+			const isLocalValidation = error instanceof OnboardingIncompleteError;
 			// error.message ya viene legible desde api.client; nunca mostramos el JSON interno del backend.
 			const message = error instanceof Error && error.message
 				? error.message

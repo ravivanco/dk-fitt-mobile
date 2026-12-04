@@ -20,8 +20,17 @@ export default function PerfilEditarScreen() {
     void authStore.getUser().then((userData) => {
       setNombres(userData?.nombres || '');
       setApellidos(userData?.apellidos || '');
-      const edadUsuario = (userData as { edad?: number | string } | null)?.edad;
-      setEdad(edadUsuario != null ? String(edadUsuario) : '');
+      const { edad: edadUsuario, fecha_nacimiento } =
+        (userData as { edad?: number | string; fecha_nacimiento?: string } | null) ?? {};
+      if (edadUsuario != null) {
+        setEdad(String(edadUsuario));
+      } else if (fecha_nacimiento) {
+        // Igual que perfil.tsx: la sesión no siempre trae la edad, sí la fecha de nacimiento.
+        const [y, m, d] = fecha_nacimiento.split('T')[0].split('-').map(Number);
+        const hoy = new Date();
+        const cumplioEsteAno = hoy.getMonth() + 1 > m || (hoy.getMonth() + 1 === m && hoy.getDate() >= d);
+        setEdad(String(hoy.getFullYear() - y - (cumplioEsteAno ? 0 : 1)));
+      }
     });
   }, []);
 
@@ -34,7 +43,7 @@ export default function PerfilEditarScreen() {
           {/* Header con botón back */}
           <View style={styles.header}>
             <BackButton fallbackHref={'/perfil' as Href} />
-            <Text style={styles.headerTitle}>Editar Datos Personales</Text>
+            <Text style={styles.headerTitle}>Mis datos personales</Text>
             <View style={styles.placeholder} />
           </View>
 
@@ -58,8 +67,8 @@ export default function PerfilEditarScreen() {
                 <Text style={styles.label}>Nombres</Text>
               </View>
               <TextInput
-                style={styles.input}
-                placeholder="Ingresa tu nombre"
+                style={[styles.input, styles.readOnly]}
+                placeholder="—"
                 placeholderTextColor="#c4bfb6"
                 value={nombres}
                 editable={false}
@@ -73,8 +82,8 @@ export default function PerfilEditarScreen() {
                 <Text style={styles.label}>Apellidos</Text>
               </View>
               <TextInput
-                style={styles.input}
-                placeholder="Ingresa tu apellido"
+                style={[styles.input, styles.readOnly]}
+                placeholder="—"
                 placeholderTextColor="#c4bfb6"
                 value={apellidos}
                 editable={false}
@@ -85,11 +94,11 @@ export default function PerfilEditarScreen() {
             <View style={styles.inputGroup}>
               <View style={styles.labelWithIcon}>
                 <MaterialIcons name="cake" size={18} color="#f5a623" />
-                <Text style={styles.label}>Edad (opcional)</Text>
+                <Text style={styles.label}>Edad</Text>
               </View>
               <TextInput
-                style={styles.input}
-                placeholder="Ingresa tu edad"
+                style={[styles.input, styles.readOnly]}
+                placeholder="—"
                 placeholderTextColor="#c4bfb6"
                 value={edad}
                 keyboardType="number-pad"
@@ -229,6 +238,10 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 15,
     color: '#0f1115',
+  },
+  readOnly: {
+    backgroundColor: '#f8f6f1',
+    color: '#5f564d',
   },
   actionButtons: {
     flexDirection: 'row',

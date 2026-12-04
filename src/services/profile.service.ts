@@ -190,6 +190,14 @@ const fetchFoodIdMap = async (): Promise<Map<string, number>> => {
  * Servicio de perfil del paciente.
  * Convierte los datos del formulario al formato exacto que espera la API.
  */
+/** Falta un paso del onboarding: se detecta antes de llamar al API. */
+export class OnboardingIncompleteError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'OnboardingIncompleteError';
+  }
+}
+
 export const profileService = {
 
   /**
@@ -202,17 +210,17 @@ export const profileService = {
 
     // ── Validar campos requeridos ─────────────────────────────────
     if (!formData.nivel_actividad_fisica) {
-      throw new Error(
+      throw new OnboardingIncompleteError(
         'Debes seleccionar tu nivel de actividad física (Paso 1) antes de finalizar.'
       );
     }
     if (!formData.objetivo) {
-      throw new Error(
+      throw new OnboardingIncompleteError(
         'Debes seleccionar tu objetivo principal (Paso 4) antes de finalizar.'
       );
     }
     if (!formData.condicion_medica) {
-      throw new Error(
+      throw new OnboardingIncompleteError(
         'Debes indicar tu condición médica (Paso 2) antes de finalizar.'
       );
     }

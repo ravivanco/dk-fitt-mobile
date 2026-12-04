@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { removeAuthHeader, setAuthHeader } from '../services/api.client';
+import { removeAuthHeader, revokeRefreshToken, setAuthHeader } from '../services/api.client';
 import { AuthSession, AuthUser } from '../types/auth.types';
-import { clearUserData, withSessionLock } from './user-data';
+import { bumpSessionEpoch, clearUserData, withSessionLock } from './user-data';
 
 export const SESSION_KEY = '@dk_fitt:auth_session';
 const LAST_ACTIVITY_KEY = '@dk_fitt:last_activity_at';
@@ -25,7 +25,10 @@ export const authStore = {
     const sessionJson = JSON.stringify(session);
 
     // Dentro del candado: así un refresh tardío de la sesión anterior no puede pisarla ni borrarla.
-    await withSessionLock(() => AsyncStorage.setItem(SESSION_KEY, sessionJson));
+    await withSessionLock(async () => {
+      await AsyncStorage.setItem(SESSION_KEY, sessionJson);
+      bumpSessionEpoch();
+    });
     await this.touchSession();
 
     setAuthHeader(data.access_token);
@@ -36,12 +39,14 @@ export const authStore = {
       const raw = await AsyncStorage.getItem(SESSION_KEY);
       if (!raw) return null;
 
+      const session: AuthSession = JSON.parse(raw);
+
       if (await this.isSessionInactive()) {
+        revokeRefreshToken(session);
         await this.clearSession();
         return null;
       }
 
-      const session: AuthSession = JSON.parse(raw);
       setAuthHeader(session.access_token);
       return session;
     } catch {

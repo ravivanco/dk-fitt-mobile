@@ -22,6 +22,7 @@ import {
   subscribeCalorieControlDashboard,
 } from '@/store/calorie-control-dashboard.store';
 import { authStore } from '@/store/auth.store';
+import { currentSessionEpoch } from '@/store/user-data';
 
 type MacroRingProps = {
   value: number;
@@ -198,6 +199,7 @@ export default function HomeScreen() {
 
       const loadDashboardState = async () => {
         const today = formatLocalIsoDate();
+        const epoch = currentSessionEpoch();
         const cached = getCachedCalorieControlDashboard(today);
         if (cached && active) {
           setDashboard(cached);
@@ -206,8 +208,10 @@ export default function HomeScreen() {
           const nextDashboard = await refreshCalorieControlDashboard(today);
           if (active) setDashboard(nextDashboard);
         } catch {
+          // Tras un cierre de sesión no se arma el respaldo: escribiría datos huérfanos en el caché.
+          if (epoch !== currentSessionEpoch()) return;
           const legacy = await loadCalorieDashboard();
-          if (!active) return;
+          if (!active || epoch !== currentSessionEpoch()) return;
           const fallback = {
             balance: {
               dailyTarget: legacy.dailyTarget,

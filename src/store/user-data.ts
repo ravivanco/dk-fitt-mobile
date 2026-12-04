@@ -46,14 +46,21 @@ function isUserDataKey(key: string) {
  * Borra todo lo guardado de la cuenta (sesión, plan, dashboard, cambios de ejercicio)
  * y vacía los cachés en memoria, para que la siguiente cuenta no vea datos de la anterior.
  */
-export async function clearUserData(): Promise<void> {
-  sessionEpoch += 1;
+export async function clearUserData(onlyIfEpoch?: number): Promise<boolean> {
   // En la cola: un login que guarde su sesión después no puede quedar entre el listado y el borrado.
-  await withSessionLock(async () => {
+  const cleared = await withSessionLock(async () => {
+    // Un borrado pedido por una operación de una sesión anterior (p. ej. un refresh rechazado
+    // tarde) no debe borrar la sesión que ya está guardada ahora.
+    if (onlyIfEpoch !== undefined && onlyIfEpoch !== sessionEpoch) return false;
     const keys = await AsyncStorage.getAllKeys();
     const own = keys.filter(isUserDataKey);
     if (own.length > 0) await AsyncStorage.multiRemove(own);
+    // Después del borrado: cualquier operación que alcanzó a leer datos de la cuenta saliente
+    // tiene una época vieja y ya no podrá escribir.
+    sessionEpoch += 1;
+    return true;
   });
+  if (!cleared) return false;
 
   for (const listener of Array.from(listeners)) {
     try {
@@ -62,4 +69,10 @@ export async function clearUserData(): Promise<void> {
       // Un caché que falla al vaciarse no debe impedir el cierre de sesión.
     }
   }
+  return true;
+}
+
+/** Llamar dentro de withSessionLock al guardar una sesión nueva: invalida operaciones de la anterior. */
+export function bumpSessionEpoch(): void {
+  sessionEpoch += 1;
 }
