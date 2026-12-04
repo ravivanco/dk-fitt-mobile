@@ -2,6 +2,12 @@
 
 Entradas nuevas ARRIBA. Máximo 5 líneas. Siempre indica la persona y la IA.
 
+## 2026-12-03 20:04 - Richard (Claude Code) - T-6 y T-7
+- Hice: el splash se oculta en deep link (T-6) y BackButton recibe fallbackHref (T-7). tsc sin errores. Codex revisó y aprobó (el conector consultar_codex ya funciona). Commit d7ffe2a en richard/fix-navegacion (sin push).
+- Archivos: src/app/_layout.tsx, biom-editar.tsx, perfil-editar.tsx, ejercicios/[deporte].tsx, docs/ia/TABLERO.md y BITACORA.md.
+- Estado: hecho. Ya nada bloquea el merge; falta probarlo en el emulador.
+- Sigue: Richard sube la rama, abre el PR y prueba el APK (T-4); Codex hace T-8 y T-9; Claude, T-10.
+
 ## 2026-12-03 - Richard (Claude Code) - revisión de navegación + T-3
 - Hice: revisión de equipo (Antigravity sí; Codex se colgó y revisó Claude), commit e0c9611 en la rama richard/fix-navegacion (sin push). T-3 cerrada.
 - Archivos: los de la entrada anterior + docs/ia/TABLERO.md y BITACORA.md.
