@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import { StyleSheet, Text, TouchableOpacity, View, TextInput, Alert, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 
@@ -83,7 +82,7 @@ export default function PerfilEditarScreen() {
         <KeyboardAwareScrollView style={styles.scrollView}>
           {/* Header con botón back */}
           <View style={styles.header}>
-            <BackButton />
+            <BackButton fallbackHref={'/perfil' as Href} />
             <Text style={styles.headerTitle}>Editar Datos Personales</Text>
             <View style={styles.placeholder} />
           </View>

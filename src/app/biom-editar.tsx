@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StyleSheet, Text, TouchableOpacity, View, TextInput, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
 
 import { FormBackgroundDecor } from '@/components/forms/components/form-background-decor';
 import { KeyboardAwareScrollView } from '@/components/keyboard-aware-scroll-view';
@@ -58,7 +57,7 @@ export default function BiomEditarScreen() {
         <KeyboardAwareScrollView style={styles.scrollView}>
           {/* Header */}
           <View style={styles.header}>
-            <BackButton />
+            <BackButton fallbackHref={'/perfil' as Href} />
             <Text style={styles.headerTitle}>Bioimpedancia</Text>
             <View style={styles.placeholder} />
           </View>

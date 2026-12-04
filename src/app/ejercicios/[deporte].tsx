@@ -1,7 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
-import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -147,7 +146,7 @@ export default function EjerciciosPorDeporteScreen() {
           <Image source={meta.image} style={styles.heroImage} />
           <LinearGradient colors={meta.gradient} style={styles.heroOverlay} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} />
           <View style={styles.backBtn}>
-            <BackButton tone="dark" />
+            <BackButton tone="dark" fallbackHref={'/ejercicios' as Href} />
           </View>
           <View style={styles.heroText}>
             <Text style={styles.heroTitle}>{meta.title}</Text>

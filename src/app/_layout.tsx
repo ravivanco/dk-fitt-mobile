@@ -1,12 +1,20 @@
 import { OnboardingProvider } from '../context/onboarding-context';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { useEffect } from 'react';
 
 import { AuthSessionGuard } from '@/components/auth-session-guard';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+	const pathname = usePathname();
+	useEffect(() => {
+		// Si la app abre directo en otra ruta (enlace profundo), index no se
+		// monta y el splash nunca se ocultaría: lo ocultamos aquí.
+		if (pathname !== '/') void SplashScreen.hideAsync();
+	}, [pathname]);
+
 	// La primera pantalla la decide `app/index.tsx` con <Redirect>, cuando la
 	// navegación ya está montada (evita "navigate before mounting" y parpadeos).
 	return (
