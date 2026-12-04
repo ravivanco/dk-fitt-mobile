@@ -1,11 +1,22 @@
 import { OnboardingProvider } from '../context/onboarding-context';
 import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { AuthSessionGuard } from '@/components/auth-session-guard';
 
 SplashScreen.preventAutoHideAsync();
+
+// En producción no se escribe nada en logcat: varios logs llevan datos personales o clínicos (T-9).
+if (!__DEV__) {
+	const silent = () => {};
+	console.log = silent;
+	console.info = silent;
+	console.warn = silent;
+	console.error = silent;
+	console.debug = silent;
+}
 
 export default function RootLayout() {
 	const pathname = usePathname();
@@ -19,6 +30,8 @@ export default function RootLayout() {
 	// navegación ya está montada (evita "navigate before mounting" y parpadeos).
 	return (
 		<OnboardingProvider>
+			{/* La app solo tiene tema claro: iconos oscuros en la barra de estado también con el sistema en modo oscuro. */}
+			<StatusBar style="dark" />
 			<AuthSessionGuard>
 				<Stack screenOptions={{ headerShown: false }}>
 					<Stack.Screen name="index" />

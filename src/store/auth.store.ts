@@ -15,14 +15,6 @@ export const authStore = {
     expires_in: number;
     user: AuthUser;
   }): Promise<void> {
-    console.log('[authStore.saveSession] User data received:', {
-      id_usuario: data.user.id_usuario,
-      nombres: data.user.nombres,
-      edad: (data.user as any).edad,
-      fecha_nacimiento: (data.user as any).fecha_nacimiento,
-      sexo: (data.user as any).sexo,
-    });
-
     const session: AuthSession = {
       access_token: data.access_token,
       refresh_token: data.refresh_token,
@@ -31,12 +23,10 @@ export const authStore = {
     };
 
     const sessionJson = JSON.stringify(session);
-    console.log('[authStore.saveSession] Guardando en AsyncStorage:', sessionJson.length, 'bytes');
 
     // Dentro del candado: así un refresh tardío de la sesión anterior no puede pisarla ni borrarla.
     await withSessionLock(() => AsyncStorage.setItem(SESSION_KEY, sessionJson));
     await this.touchSession();
-    console.log('[authStore] Sesion guardada exitosamente');
 
     setAuthHeader(data.access_token);
   },
@@ -65,12 +55,17 @@ export const authStore = {
       const raw = await AsyncStorage.getItem(SESSION_KEY);
       if (!raw) return null;
       const session: AuthSession = JSON.parse(raw);
-      console.log('[authStore.getUser] User retrieved:', {
-        id: (session.user as any).id_usuario,
-        edad: (session.user as any).edad,
-        fecha_nacimiento: (session.user as any).fecha_nacimiento,
-      });
       return session.user;
+    } catch {
+      return null;
+    }
+  },
+
+  /** Lee la sesión guardada sin validar inactividad ni borrarla (para revocarla en el logout). */
+  async peekSession(): Promise<AuthSession | null> {
+    try {
+      const raw = await AsyncStorage.getItem(SESSION_KEY);
+      return raw ? (JSON.parse(raw) as AuthSession) : null;
     } catch {
       return null;
     }

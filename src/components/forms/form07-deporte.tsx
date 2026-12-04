@@ -86,13 +86,10 @@ export default function Form07Deporte() {
 
 			// Si es un error de validación local (campo vacío), mostrar mensaje directo
 			const isLocalValidation = error instanceof Error && !backendData;
-			const message = isLocalValidation
-				? (error as Error).message
-				: backendData
-					? JSON.stringify(backendData)
-					: error instanceof Error
-						? error.message
-						: 'Error al guardar tu perfil. Intenta de nuevo.';
+			// error.message ya viene legible desde api.client; nunca mostramos el JSON interno del backend.
+			const message = error instanceof Error && error.message
+				? error.message
+				: 'Error al guardar tu perfil. Intenta de nuevo.';
 
 			Alert.alert(
 				isLocalValidation ? 'Paso incompleto' : 'Error al guardar',

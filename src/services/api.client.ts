@@ -37,6 +37,19 @@ function sanitizeHeaders(headers: unknown) {
   return next;
 }
 
+const SECRET_BODY_FIELDS = new Set(['contrasena', 'password', 'contrasena_actual', 'contrasena_nueva', 'refresh_token', 'access_token']);
+
+/** Para los logs de desarrollo: nunca imprimir contraseñas ni tokens del cuerpo. */
+function redactBody(body: unknown, depth = 0): unknown {
+  if (!body || typeof body !== 'object' || depth > 4) return body;
+  if (Array.isArray(body)) return body.map((item) => redactBody(item, depth + 1));
+  const next: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
+    next[key] = SECRET_BODY_FIELDS.has(key.toLowerCase()) ? '[REDACTED]' : redactBody(value, depth + 1);
+  }
+  return next;
+}
+
 const DEFAULT_API_BASE_URL = 'https://dk-fitt-api.onrender.com/api';
 const SESSION_KEY = '@dk_fitt:auth_session';
 const LAST_ACTIVITY_KEY = '@dk_fitt:last_activity_at';
@@ -177,7 +190,9 @@ apiClient.interceptors.request.use(
     try {
       const rawSession = isPublicAuthRequest ? null : await AsyncStorage.getItem(SESSION_KEY);
       if (rawSession) {
-        if (await isStoredSessionInactive()) {
+        // El logout debe poder salir aunque la sesión esté inactiva: es lo que revoca el token.
+        const isLogout = (config.url ?? '').includes('/auth/logout');
+        if (!isLogout && (await isStoredSessionInactive())) {
           await clearStoredSession();
           router.replace('/auth/login');
           return Promise.reject(new Error('Sesion cerrada por inactividad.'));
@@ -185,10 +200,13 @@ apiClient.interceptors.request.use(
 
         const session = JSON.parse(rawSession) as StoredSession;
         let accessToken = session.access_token;
+        let refreshToken = session.refresh_token;
 
         if (Date.now() > session.expires_at - 60_000 && session.refresh_token) {
           try {
-            accessToken = (await refreshStoredSession(session)).access_token;
+            const refreshed = await refreshStoredSession(session);
+            accessToken = refreshed.access_token;
+            refreshToken = refreshed.refresh_token;
           } catch (error) {
             if (error instanceof SessionChangedError) return Promise.reject(error);
             if (isRefreshRejected(error)) throw error;
@@ -200,6 +218,8 @@ apiClient.interceptors.request.use(
         }
 
         config.headers.Authorization = `Bearer ${accessToken}`;
+        // Si el refresh de arriba rotó el token, el logout debe revocar el vigente, no el anterior.
+        if (isLogout) config.data = { refresh_token: refreshToken };
       }
     } catch {
       // Refresh rechazado por el servidor o sesión guardada ilegible: hay que volver a entrar.
@@ -224,7 +244,7 @@ apiClient.interceptors.request.use(
           url,
           hasAuth: Boolean(config.headers?.Authorization),
           timeout: config.timeout,
-          data: config.data,
+          data: redactBody(safeParseJson(config.data)),
           params: config.params,
         });
       }
@@ -286,17 +306,17 @@ apiClient.interceptors.response.use(
         status: error.response?.status,
         request: {
           params: cfg?.params,
-          data: requestData,
+          data: redactBody(requestData),
           headers: sanitizeHeaders(cfg?.headers),
         },
         response: {
           headers: sanitizeHeaders(error.response?.headers),
-          data: responseData,
+          data: redactBody(responseData),
           // Metro/Chrome suelen colapsar Arrays/Objects como [Array]/[Object]. Esta cadena ayuda a ver `details` completos.
           dataJson:
             (() => {
               try {
-                return JSON.stringify(responseData);
+                return JSON.stringify(redactBody(responseData));
               } catch {
                 return undefined;
               }
@@ -377,7 +397,8 @@ apiClient.interceptors.response.use(
           : '';
 
       const backendMessage = structuredMessage ?? plainMessage;
-      if (backendMessage) {
+      // En 5xx el mensaje del backend puede traer detalles internos: se usa el genérico de abajo.
+      if (backendMessage && error.response.status < 500) {
         const combined = detailMessage ? `${backendMessage} (${detailMessage})` : backendMessage;
         const normalizedError = Object.assign(new Error(combined), {
           backendData: apiErrorRecord,
@@ -392,7 +413,7 @@ apiClient.interceptors.response.use(
         401: 'Credenciales inválidas',
         403: 'No tienes permiso para esta acción',
         404: 'Recurso no encontrado',
-        409: 'Este correo ya está registrado',
+        409: 'Ya existe un registro con esos datos.',
         422: 'Datos inválidos. Revisa la información e inténtalo de nuevo',
         429: 'Demasiados intentos. Espera 15 minutos.',
         500: 'Error del servidor. Intenta más tarde.',
@@ -401,7 +422,8 @@ apiClient.interceptors.response.use(
 
       const message = statusMessages[error.response.status] ?? `Error HTTP ${error.response.status}`;
       const normalizedError = Object.assign(new Error(message), {
-        backendData: apiErrorRecord,
+        // Las pantallas que muestran backendData no deben recibir el detalle interno de un 5xx.
+        backendData: error.response.status < 500 ? apiErrorRecord : undefined,
         status: error.response.status,
       });
       return Promise.reject(normalizedError);

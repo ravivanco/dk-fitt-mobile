@@ -106,7 +106,9 @@ export const authService = {
   async logout(): Promise<void> {
     try {
       // Intentar notificar a la API (opcional — si falla no importa)
-      const session = await authStore.loadSession();
+      // peekSession y no loadSession: loadSession borra la sesión si venció por inactividad
+      // y entonces el refresh_token nunca se revocaba en el servidor.
+      const session = await authStore.peekSession();
       if (session) {
         await apiClient.post('/auth/logout', {
           refresh_token: session.refresh_token,

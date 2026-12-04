@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import React, { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 
+import { authService } from '@/services/auth.service';
 import { authStore, SESSION_KEY } from '@/store/auth.store';
 
 const ACTIVITY_WRITE_THROTTLE_MS = 15_000;
@@ -15,12 +16,23 @@ export function AuthSessionGuard({ children }: { children: ReactNode }) {
     return Boolean(raw);
   }, []);
 
+  const closingRef = useRef(false);
+
   const closeInactiveSession = useCallback(async () => {
+    if (closingRef.current) return;
     if (!(await hasStoredSession())) return;
     if (!(await authStore.isSessionInactive())) return;
+    // Otra llamada (intervalo o vuelta a primer plano) pudo empezar durante los await de arriba.
+    if (closingRef.current) return;
 
-    await authStore.clearSession();
-    router.replace('/auth/login');
+    closingRef.current = true;
+    try {
+      // logout() revoca el refresh_token en el servidor antes de borrar la sesión local.
+      await authService.logout();
+      router.replace('/auth/login');
+    } finally {
+      closingRef.current = false;
+    }
   }, [hasStoredSession]);
 
   const markActivity = useCallback(() => {

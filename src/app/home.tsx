@@ -198,31 +198,15 @@ export default function HomeScreen() {
 
       const loadDashboardState = async () => {
         const today = formatLocalIsoDate();
-
-        // ─── LOG 1: ¿Qué fecha se está usando? ───
-        console.log('[HOME][1] Fecha enviada al dashboard:', today);
-
         const cached = getCachedCalorieControlDashboard(today);
         if (cached && active) {
-          console.log('[HOME][2] Cache encontrada:', JSON.stringify(cached?.balance));
           setDashboard(cached);
         }
         try {
           const nextDashboard = await refreshCalorieControlDashboard(today);
-
-          // ─── LOG 2: ¿Qué devuelve el endpoint? ───
-          console.log('[HOME][3] Dashboard recibido RAW:', JSON.stringify(nextDashboard));
-          console.log('[HOME][4] balance object:', JSON.stringify(nextDashboard?.balance));
-          console.log('[HOME][5] dailyTarget:', nextDashboard?.balance?.dailyTarget);
-          console.log('[HOME][6] consumedCalories:', nextDashboard?.balance?.consumedCalories);
-          console.log('[HOME][7] remainingCalories:', nextDashboard?.balance?.remainingCalories);
-
           if (active) setDashboard(nextDashboard);
-        } catch (err) {
-          // ─── LOG 3: ¿Está cayendo al fallback? ───
-          console.warn('[HOME][8] ERROR — cayó al fallback legacy:', err);
+        } catch {
           const legacy = await loadCalorieDashboard();
-          console.log('[HOME][9] Legacy dashboard:', JSON.stringify(legacy));
           if (!active) return;
           const fallback = {
             balance: {
