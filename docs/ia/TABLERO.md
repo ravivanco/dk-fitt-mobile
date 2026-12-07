@@ -30,6 +30,28 @@ Numeración: desde 2026-12-03 las tareas nuevas usan el prefijo `APP-` (APP-1, A
 - [ ] T-35 P2 Dependencias: tras `expo install --fix` quedan 22 vulnerabilidades (2 críticas: cross-spawn y shell-quote, herramientas de build que no van en la app; altas: axios, form-data, ws…). `npm audit fix` SIN --force las corregiría sin romper; las de expo/expo-router/zod/query-string solo se corrigen subiendo de SDK (no se toca). Esperando que Richard apruebe `npm audit fix` #richard
 - [ ] T-36 P2 mi-plan: el cambio de ejercicios del día (@dk_fitt:exercise_change) vive solo en el teléfono; al cerrar sesión se pierde y se reinicia el límite de 1 cambio diario. Decidir si va al backend #claude
 
+### Auditoría de rendimiento 2026-12-06 — ESPERANDO APROBACIÓN DE RICHARD
+Informe y plan de pruebas: [[AUDITORIA-RENDIMIENTO-2026-12-06]]. Flujo por tarea: Claude plan → Codex código → Antigravity prueba → Claude revisa → PR. Rama `richard/<tarea>`.
+- [ ] APP-2 P0 control-calorico: catch y Reintentar (spinner infinito) + quitar la doble carga en control-calorico y progreso (S) · rama richard/app-2-cargas #codex #antigravity
+- [ ] APP-1 P0 mi-plan: un solo me/active, dashboard solo del día visible, refrescar solo ese día al marcar (M) · rama richard/app-1-mi-plan-peticiones #codex #antigravity
+- [ ] APP-3 P0 Stack.Protected (sesión + onboarding pendiente): Back tras logout/onboarding y deep link sin sesión; cierra T-19 (M) · rama richard/app-3-rutas-protegidas #codex #antigravity
+- [ ] APP-5 P1 Arranque en frío: "Conectando con el servidor" + un intento compartido; según API-46 de rest-api (M) · rama richard/app-5-arranque-frio #codex #antigravity
+- [ ] APP-6 P1 Catálogo de ejercicios: fuera del efecto de foco y con caché por sesión (M) · rama richard/app-6-catalogo-ejercicios #codex #antigravity
+- [ ] APP-7 P1 datos-medicos: llamadas en paralelo, foods al abrir el selector, IMCGauge sin "Male"/edad 0 (M) · rama richard/app-7-datos-medicos #codex #antigravity
+- [ ] APP-4 P1 Pestañas reales app/(tabs) con BottomNav como tabBar, después de APP-3 (L) · rama richard/app-4-tabs #codex #antigravity
+- [ ] APP-8 P2 Permisos Android y allowBackup (unir a T-18) (M) #codex #antigravity
+- [ ] APP-9 P2 Firma del APK distribuido, R8/shrink, expo-image (L) #codex #antigravity
+- [ ] APP-10 P2 FlatList en menus y ejercicios/[deporte] (M) #codex #antigravity
+- [ ] APP-11 P2 Errores recuperables, +not-found.tsx, fallback de form01 (M) #codex #antigravity
+
+#### Prueba en vivo de Richard (Expo Go contra producción, 2026-12-07) — DIAGNÓSTICO, esperando aprobación
+- [ ] APP-12 P0 "Uncaught (in promise)" en mi-plan cuando me/active da 500. Causa: `loadData` (mi-plan.tsx:635-708) solo tiene `try/finally`, sin catch, y se llama con `void loadData()` desde useFocusEffect. El interceptor (api.client.ts:450-455) rechaza bien; lo que falla es que nadie lo atrapa. Arreglo: catch con estado de error y Reintentar en todas las cargas (se une a APP-2 y APP-11) #codex #antigravity
+- [ ] APP-13 P0 Doble registro de comida: el botón ya se deshabilita (`confirmingMeal`), pero cada reintento vuelve a hacer `POST /additional-intake` y `PATCH /confirm` (control-calorico.tsx:626-657), así que un confirm que falló pero se guardó acaba duplicado. Arreglo: guardar el id del registro, reintentar solo el confirm y, si falla, refrescar el dashboard antes de permitir reintentar. Depende de API-57 (confirm idempotente) #codex #antigravity
+- [ ] APP-14 P1 Login con teclado: compensación triple del teclado (adjustResize + KeyboardAvoidingView 'height' + paddingBottom keyboardHeight+120, ver H-15) y sin returnKeyType/onSubmitEditing (T-26). El botón de configuración flotante **no es de la app**: es el de herramientas de Expo Go y no sale en el APK; confirmarlo en el APK #codex #antigravity
+- APP-1 confirmado en vivo: unos 30 dashboards por sesión y unas 50 peticiones del límite. El aviso "duplicated day ids" (plan.service.ts:1141) viene de dos dias_plan con la misma fecha (API-58): la app no debe ocultarlo con sufijos sin avisar.
+- APP-5 confirmado en vivo: ERR_NETWORK en el primer login por el arranque en frío de Render. Mensaje "El servidor está iniciando, reintentando…" y un reintento automático.
+- Nota: estas pruebas fueron en modo desarrollo (Expo Go). Las mediciones de rendimiento van en APK release.
+
 ## Hecho
 - [x] T-33 Antigravity revisó los efectos de los grupos 1 y 2 en otras pantallas (2026-12-03)
 - [x] T-24 Tema claro fijo en app.json y StatusBar oscura en la raíz. Claude, aprobó Codex (2026-12-03, b41925a)

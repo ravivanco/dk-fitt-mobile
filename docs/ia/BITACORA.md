@@ -2,6 +2,12 @@
 
 Entradas nuevas ARRIBA. Máximo 5 líneas. Siempre indica la persona y la IA.
 
+## 2026-12-06 - Richard (Claude Code) - Auditoría de rendimiento (solo lectura)
+- Hice: auditoría con Antigravity (análisis y plan de pruebas) y Codex (revisión y esfuerzo). Verifiqué en el código los hallazgos clave y descarté 3. Sin cambios de código.
+- Archivos: docs/ia/AUDITORIA-RENDIMIENTO-2026-12-06.md (NUEVO) y TABLERO.md (APP-1 a APP-11).
+- Estado: esperando la aprobación de Richard. Causas: mi-plan hace 12-16 peticiones al abrir y 22-30 por comida marcada; spinner infinito; Back a pantallas privadas; Render free.
+- Sigue: Richard aprueba y ejecuta el plan de pruebas (línea base); luego APP-2 → APP-1 → APP-3. Backend en rest-api (API-45 a API-56).
+
 ## 2026-12-03 21:37 - Richard (Claude Code) - Auditoría: grupos 1 y 2 (T-9, T-11 a T-17, T-20, T-24) + T-33
 - Hice: rama richard/auditoria-ui con 3 commits (b3f9e1d grupo 1, b41925a grupo 2, 4d31987 efectos que halló Antigravity). Sesión: refresh en una vuelta y con timeout, época y candado al cambiar de cuenta, borrado de datos al salir, revocación del token. Sin "Éxito" falso; logs mudos en producción; tema claro; expo install --fix. tsc OK y Codex revisó cada grupo. Sin push.
 - Archivos: src/services (api.client, calorie, profile, auth), src/store (auth.store, user-data NUEVO, calorie-control-dashboard), app/ (biom-editar, perfil-editar, perfil, home, login, _layout), form07, auth-session-guard, onboarding-context, app.json, package*.json.
